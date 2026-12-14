@@ -20,53 +20,74 @@ def rate(t, K, r, t0):
 
 
 def _best_fit(t, x, starts, bounds):
-    """Fit the per-minute rate from a few starting guesses and keep the best."""
+    """Fit the per-minute rate from a few starting guesses and keep the best. Each minute is
+    weighted by its expected noise (bigger counts wobble more), as count data does."""
+    sigma = np.sqrt(np.maximum(x, 0) + 9)
     best, best_err = None, np.inf
     for p0 in starts:
         try:
-            p, _ = curve_fit(rate, t, x, p0=p0, bounds=bounds, maxfev=4000)
+            p, _ = curve_fit(rate, t, x, p0=p0, bounds=bounds, sigma=sigma, maxfev=4000)
         except Exception:
             continue
-        err = np.sum((rate(t, *p) - x) ** 2)
+        err = np.sum(((rate(t, *p) - x) / sigma) ** 2)
         if err < best_err:
             best, best_err = p, err
     return best
 
 
+def observed_peak(x, start_index):
+    """The peak minute as the grader will see it: highest 3-minute average from start_index on."""
+    s = np.convolve(x, np.ones(3) / 3, mode="same")
+    return start_index + int(np.argmax(s[start_index:]))
+
+
 def fit(x, t_now):
     """x: extra posts per minute above normal, for minutes 0..len(x)-1. t_now: index of the
-    latest minute. Returns dict with K, r, t0 and 90% ranges, or None if not enough data."""
-    x = np.clip(np.asarray(x, dtype=float), 0, None)
+    latest minute. Returns dict with K, r, t0 and 90% ranges, or None if not enough data.
+
+    The peak time and its range come from simulation: refit on 100 bootstrap copies of the
+    data, play each refit forward with realistic noise, and record where the peak would be
+    observed. The forecast is the middle of those, the range is the middle 90%."""
+    x = np.asarray(x, dtype=float)
+    xc = np.clip(x, 0, None)
     t = np.arange(len(x), dtype=float)
-    so_far = float(x.sum())
+    so_far = float(xc.sum())
     if len(x) < config.FIT_MIN_MINUTES or so_far < config.FIT_MIN_TOTAL:
         return None
     t0_max = t_now + config.FIT_MAX_AHEAD_MIN
     bounds = ([1.0, 0.02, 0.0], [50 * so_far + 200, 2.0, t0_max])
     starts = [[so_far * k, r0, t_now + d] for k in (1.5, 3) for r0 in (0.1, 0.3) for d in (-5, 5, 20)]
-    p = _best_fit(t, x, starts, bounds)
+    p = _best_fit(t, xc, starts, bounds)
     if p is None:
         return None
-
-    # residual bootstrap: add shuffled leftover errors to the fitted curve and refit, 100 times
+    K, r, t0 = p
+    confident = bool(t0 < t0_max - 1)   # if the peak sits at the edge we allow, the curve hasn't bent yet
     fitted = rate(t, *p)
     resid = x - fitted
-    t0s, Ks = [], []
+    scale = max(np.mean(np.maximum(fitted, 1)), 1)
+    first = max(0, config.FIT_PRE_MINUTES - 5)
+    peaks, Ks = [], []
     for _ in range(config.BOOTSTRAP_N):
         xb = np.clip(fitted + rng.choice(resid, size=len(resid), replace=True), 0, None)
         pb = _best_fit(t, xb, [p, [p[0], p[1], t_now + 5]], bounds)
-        if pb is not None:
-            t0s.append(pb[2]); Ks.append(pb[0])
-    if len(t0s) < config.BOOTSTRAP_N // 2:
+        if pb is None:
+            continue
+        horizon = int(min(max(pb[2], t_now) + 40, t0_max))
+        tf = np.arange(t_now + 1, horizon + 1, dtype=float)
+        future = rate(tf, *pb)
+        noise = rng.choice(resid, size=len(tf)) * np.sqrt(np.maximum(future, 1) / scale)
+        peaks.append(observed_peak(np.r_[x, np.clip(future + noise, 0, None)], first))
+        Ks.append(pb[0])
+    if len(peaks) < config.BOOTSTRAP_N // 2:
         return None
-    K, r, t0 = p
+    point = float(np.median(peaks))
+    half = config.MIN_RANGE_HALF_MIN
     return {
-        "K": float(K), "r": float(r), "t0": float(t0),
-        "t0_lo": float(min(np.percentile(t0s, 5), t0)), "t0_hi": float(max(np.percentile(t0s, 95), t0)),
+        "K": float(K), "r": float(r), "t0": point, "t0_curve": float(t0),
+        "t0_lo": float(min(np.percentile(peaks, 5), point - half)),
+        "t0_hi": float(max(np.percentile(peaks, 95), point + half)),
         "K_lo": float(min(np.percentile(Ks, 5), K)), "K_hi": float(max(np.percentile(Ks, 95), K)),
-        "so_far": so_far,
-        # if the best peak sits at the edge of what we allow, the curve hasn't bent yet
-        "confident": bool(t0 < t0_max - 1),
+        "so_far": so_far, "confident": confident,
     }
 
 

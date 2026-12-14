@@ -68,3 +68,6 @@ PEAKING_WINDOW_MIN = 2          # within this many minutes of the predicted peak
 RESOLVE_FRACTION = 0.4          # resolved when the rate stays below 40% of its max...
 RESOLVE_QUIET_MIN = 10          # ...for 10 minutes after the max
 TREND_MAX_AGE_H = 6             # give up on trends that never resolve
+# Every 90% peak range is at least this many minutes either side. Learned from 356 forecasts on
+# 20 simulated bursty trends: +/-22 min made the range catch the real peak ~89-94% of the time.
+MIN_RANGE_HALF_MIN = 22

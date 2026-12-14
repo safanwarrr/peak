@@ -169,7 +169,7 @@ def trend_svg(trend, now, uid):
         start = utc(trend["fit_start"])
         off = (since - start).total_seconds() / 60
         curve_t = np.arange(0, span + 1)
-        curve_y = trend.get("baseline_per_min", 0) + rate(curve_t + off, fit["K"], fit["r"], fit["t0"])
+        curve_y = trend.get("baseline_per_min", 0) + rate(curve_t + off, fit["K"], fit["r"], fit.get("t0_curve", fit["t0"]))
     ymax = max(x.max(), curve_y.max() if curve_y is not None else 0, 5) * 1.12
     Y = lambda v: H - pad - (H - 2 * pad) * v / ymax
     xs = [X(i) for i in range(len(x))]
