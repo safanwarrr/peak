@@ -2,6 +2,7 @@
 Drawn as hand-made HTML and SVG inside Streamlit. Style rules: flat surfaces, neutral borders,
 high contrast, one spacing scale, IBM Plex Sans + Plex Mono, colour only where it carries data."""
 import base64
+import os
 from datetime import datetime, timedelta, timezone
 from html import escape
 from zoneinfo import ZoneInfo
@@ -106,7 +107,8 @@ header[data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stDecor
 
 @st.cache_resource
 def db():
-    return get_db()
+    # run.sh points the dashboard at the replay database during a replay
+    return get_db(os.getenv("PEAK_DASH_DB") or None)
 
 
 def utc(dt):
@@ -261,6 +263,17 @@ def report_html():
 
 @st.fragment(run_every=15)
 def live():
+    try:
+        render()
+    except Exception as e:  # e.g. Atlas briefly switching servers: keep the page up and try again next refresh
+        from pymongo.errors import PyMongoError
+        if not isinstance(e, PyMongoError):
+            raise
+        st.html(CSS + '<div class="pk"><div class="head"><p class="word">Peak<b>.</b></p></div>'
+                '<div class="note">Reconnecting to the database. The page refreshes on its own.</div></div>')
+
+
+def render():
     status = db().status.find_one({"_id": "worker"})
     if not status:
         st.html(CSS + '<div class="pk"><div class="head"><p class="word">Peak</p></div>'

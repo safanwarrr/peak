@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Start Peak: the worker in the background and the dashboard in front.
+#   ./run.sh                                  live from the Bluesky firehose
+#   ./run.sh --replay data/clips/clip_X.jsonl replay a saved file at 10x speed
+#   ./run.sh --replay FILE --speed 20         ...or any speed
+# Stop with Ctrl+C (stops both).
+set -euo pipefail
+cd "$(dirname "$0")"
+
+REPLAY=""; SPEED=10; PORT="${PORT:-8501}"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --replay) REPLAY="$2"; shift 2 ;;
+    --speed)  SPEED="$2"; shift 2 ;;
+    --port)   PORT="$2"; shift 2 ;;
+    *) echo "Unknown option: $1"; exit 1 ;;
+  esac
+done
+
+if [ ! -f .env ]; then
+  echo "Missing .env: copy .env.example to .env and fill in your keys."; exit 1
+fi
+if [ ! -x .venv/bin/python ]; then
+  echo "Setting up Python environment (first run only)..."
+  if command -v uv >/dev/null; then uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python -r requirements.txt
+  else python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt; fi
+fi
+if [ -n "$REPLAY" ] && [ ! -f "$REPLAY" ]; then
+  echo "Replay file not found: $REPLAY"; ls data/clips/*.jsonl 2>/dev/null | sed 's/^/  available: /'; exit 1
+fi
+
+.venv/bin/python preflight.py ${REPLAY:+--replay} || exit 1
+
+mkdir -p logs
+if [ -n "$REPLAY" ]; then
+  echo "Replaying $REPLAY at ${SPEED}x into the replay database"
+  .venv/bin/python -u worker.py --replay "$REPLAY" --speed "$SPEED" > logs/worker.log 2>&1 &
+  export PEAK_DASH_DB="$(.venv/bin/python -c 'import config; print(config.MONGODB_DB + "_replay")')"
+else
+  echo "Going live on the Bluesky firehose"
+  .venv/bin/python -u worker.py > logs/worker.log 2>&1 &
+  unset PEAK_DASH_DB
+fi
+WORKER=$!
+DASH=""
+cleanup() {
+  trap - INT TERM EXIT
+  echo; echo "Stopping Peak..."
+  kill $WORKER $DASH 2>/dev/null || true
+  wait 2>/dev/null || true
+  exit 0
+}
+trap cleanup INT TERM EXIT
+
+echo "Worker running (log: logs/worker.log). Dashboard: http://localhost:$PORT"
+.venv/bin/streamlit run dashboard.py --server.port "$PORT" --server.headless true &
+DASH=$!
+# if either one stops, stop the other too
+while kill -0 $WORKER 2>/dev/null && kill -0 $DASH 2>/dev/null; do sleep 2; done
+if ! kill -0 $WORKER 2>/dev/null && [ -z "$REPLAY" ]; then echo "Worker stopped unexpectedly; see logs/worker.log"; fi

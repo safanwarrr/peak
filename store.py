@@ -51,3 +51,10 @@ def setup_vectors(db, embedder, wait=True):
     db.trend_posts.create_index("trend_id")
     db.trends.create_index("status")
     return name
+
+
+def reset_replay(db):
+    """Empty the replay database before a replay, keeping its indexes (the vector index is slow to rebuild)."""
+    for name in ("term_counts", "trends", "trend_posts", "forecasts", "spikes", "status", "clips"):
+        if name in db.list_collection_names():
+            db[name].delete_many({})

@@ -24,10 +24,11 @@ SYSTEM = (
 
 
 class Explainer:
-    def __init__(self):
+    def __init__(self, cache=None):
         from groq import Groq
         self.client = Groq(api_key=config.GROQ_API_KEY, max_retries=0)
         self.cache = {}
+        self.store = cache   # optional MongoDB collection: explanations survive restarts and replays
         self._calls, self._lock = [], threading.Lock()
 
     def _wait_for_slot(self):
@@ -59,11 +60,18 @@ class Explainer:
         key = tuple(sorted(terms))
         if key in self.cache:
             return self.cache[key]
+        if self.store is not None:
+            hit = self.store.find_one({"_id": "|".join(key)})
+            if hit:
+                self.cache[key] = hit["result"]
+                return hit["result"]
         sample = "\n".join(f"{i + 1}. {p['text'][:280].replace(chr(10), ' ')}" for i, p in enumerate(posts))
         out = self._ask([{"role": "system", "content": SYSTEM},
                          {"role": "user", "content": f"Spiking words: {', '.join(terms)}\n\nPosts:\n{sample}"}])
         result = self._validate(out)
         self.cache[key] = result
+        if self.store is not None and not result.get("error"):
+            self.store.replace_one({"_id": "|".join(key)}, {"result": result}, upsert=True)
         return result
 
     @staticmethod
