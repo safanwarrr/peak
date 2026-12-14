@@ -24,7 +24,12 @@ def voyage():
     if not config.VOYAGE_API_KEY:
         raise RuntimeError("no VOYAGE_API_KEY; the local embedding model will be used")
     import voyageai
-    voyageai.Client(api_key=config.VOYAGE_API_KEY, max_retries=0).embed(["ok"], model=config.VOYAGE_MODEL)
+    try:
+        voyageai.Client(api_key=config.VOYAGE_API_KEY, max_retries=0).embed(["ok"], model=config.VOYAGE_MODEL)
+    except Exception as e:
+        if "RateLimit" in type(e).__name__:
+            return "key works (busy: free tier allows 3 requests a minute)"
+        raise
     return ""
 
 

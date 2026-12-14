@@ -17,7 +17,11 @@ class Embedder:
                 self._voyage.embed(["test"], model=config.VOYAGE_MODEL, output_dimension=config.VOYAGE_DIM)
                 self.provider, self.dim = "voyage", config.VOYAGE_DIM
             except Exception as e:
-                print(f"[embed] Voyage unavailable ({e!r}); using local model")
+                if "RateLimit" in type(e).__name__ or "429" in str(e):
+                    # the key works, we're just over the free per-minute limit: keep Voyage, calls will wait
+                    self.provider, self.dim = "voyage", config.VOYAGE_DIM
+                else:
+                    print(f"[embed] Voyage unavailable ({e!r}); using local model")
         if not self.provider:
             self._use_local()
         print(f"[embed] using {self.provider} ({self.dim} dimensions)")
