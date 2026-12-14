@@ -1,0 +1,9 @@
+pymongo[srv]>=4.8
+python-dotenv>=1.0
+websockets>=13
+voyageai>=0.3
+sentence-transformers>=3.0
+groq>=0.11
+numpy>=1.26
+scipy>=1.13
+streamlit>=1.38
