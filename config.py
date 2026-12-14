@@ -21,3 +21,16 @@ MIN_COUNT_TO_STORE = 3          # only store terms seen >= this many times in a 
 TERM_COUNTS_TTL_S = 6 * 3600    # term_counts docs expire after 6h (keeps us inside 512 MB)
 POST_BUFFER_MINUTES = 30        # recent posts kept in RAM for later trend lookups
 DATA_DIR = "data"
+
+# --- Spike detection (milestone 3) ---
+ONE_PER_AUTHOR = True           # each author counts at most once per term per minute
+EWMA_ALPHA = 0.023              # baseline update weight; ~30-minute half-life
+WARMUP_MINUTES = 15             # no flags until this many minutes of data
+SPIKE_MIN_COUNT = 15            # needs at least this many per minute...
+SPIKE_Z = 6.0                   # ...and z = (x - lambda) / sqrt(lambda + 1) at least this...
+SPIKE_STREAK = 2                # ...for this many minutes in a row
+BASELINE_PRUNE = 0.02           # forget terms whose baseline drops below this
+
+# --- LLM agents (milestone 4) ---
+GROQ_MODEL = "openai/gpt-oss-120b"        # llama-3.3-70b-versatile is no longer on Groq
+GROQ_FALLBACK_MODEL = "openai/gpt-oss-20b"

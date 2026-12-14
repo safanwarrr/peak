@@ -1,42 +1,84 @@
-"""The Peak worker: ingest -> count -> (later: detect, agents, forecast, score)."""
+"""The Peak worker: ingest -> count -> detect -> (later: agents, forecast, score)."""
 import argparse
 import asyncio
+import json
 import time
+from datetime import datetime, timezone
 from db import get_db
 from counter import MinuteCounter
+from detector import SpikeDetector
 from rawlog import RawLog
+import config
 import jetstream
 import store
 
 
-async def run(args):
-    db = get_db()
-    store.setup(db)
-    counter, raw = MinuteCounter(), RawLog()
-    started = time.time()
-    print("[worker] running; a summary prints every minute (Ctrl+C to stop)")
+async def replay(path, speed):
+    """Feed posts from a saved jsonl file, keeping their original spacing divided by `speed`
+    (speed 0 = as fast as possible)."""
+    prev = None
+    with open(path) as f:
+        for line in f:
+            post = json.loads(line)
+            if prev is not None and speed > 0:
+                gap = (post["time_us"] - prev) / 1e6 / speed
+                if gap > 0.001:
+                    await asyncio.sleep(min(gap, 5))
+            prev = post["time_us"]
+            yield None, post
 
-    async for _, post in jetstream.stream():
-        raw.write(post)
+
+async def run(args):
+    # replays go to a separate database so they never mix with live data
+    db = get_db(config.MONGODB_DB + '_replay' if args.replay else None)
+    store.setup(db)
+    counter, detector = MinuteCounter(), SpikeDetector()
+    raw = None if args.replay else RawLog()
+    source = replay(args.replay, args.speed) if args.replay else jetstream.stream()
+    started = time.time()
+    print(f"[worker] {'replaying ' + args.replay if args.replay else 'live'}; "
+          f"warming up for {config.WARMUP_MINUTES} min")
+
+    async for _, post in source:
+        if raw:
+            raw.write(post)
         closed = counter.add(post)
         if not closed:
             continue
-        raw.flush()
+        if raw:
+            raw.flush()
+        minute, counts, n_posts = closed
         lag = time.time() - post["time_us"] / 1e6
+        flags, top = detector.update(counts)
+
+        print(f"[{minute:%H:%M}] {n_posts} posts ({n_posts/60:.1f}/s), {len(counts)} terms, "
+              f"{len(detector.lam)} baselines, lag {lag:.1f}s"
+              + (f", WARMING UP ({config.WARMUP_MINUTES - detector.minutes} min left)" if detector.warming_up else ""))
+        print("         top z: " + ", ".join(f"{t}={x} (base {l:.1f}, z {z:.1f})" for z, t, x, l in top[:3]))
+        for f in flags:
+            print(f"  >>> SPIKE: '{f['term']}' {f['count']}/min vs baseline {f['baseline']} (z={f['z']})")
+
+        status = {
+            "updated_at": datetime.now(timezone.utc), "started_at": datetime.fromtimestamp(started, timezone.utc),
+            "minute": minute, "posts_per_sec": round(n_posts / 60, 1), "warming_up": detector.warming_up,
+            "warmup_left_min": max(0, config.WARMUP_MINUTES - detector.minutes),
+            "flagged": sorted(detector.flagged), "replay": bool(args.replay),
+        }
         # write in the background so reading the firehose never pauses
-        asyncio.create_task(flush(db, closed, lag, started))
+        asyncio.create_task(asyncio.to_thread(write_minute, db, minute, counts, flags, status))
+
+    await asyncio.sleep(3)  # let the last background writes finish (replay mode)
 
 
-async def flush(db, closed, lag, started):
-    minute, counts, n_posts = closed
-    t0 = time.time()
-    stored = await asyncio.to_thread(store.write_minute, db, minute, counts)
-    top = ", ".join(f"{t}={c}" for t, c in counts.most_common(6))
-    print(f"[{minute:%H:%M}] {n_posts} posts ({n_posts/60:.1f}/s), {len(counts)} terms, "
-          f"{stored} stored in {time.time()-t0:.2f}s, lag {lag:.1f}s, uptime {(time.time()-started)/60:.0f}m")
-    print(f"         top: {top}")
+def write_minute(db, minute, counts, flags, status):
+    store.write_minute(db, minute, counts)
+    for f in flags:
+        db.spikes.insert_one({**f, "minute": minute})
+    db.status.replace_one({"_id": "worker"}, status, upsert=True)
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
+    p.add_argument("--replay", help="feed from a saved data/raw_*.jsonl instead of the live firehose")
+    p.add_argument("--speed", type=float, default=10, help="replay speed multiplier (0 = max)")
     asyncio.run(run(p.parse_args()))
