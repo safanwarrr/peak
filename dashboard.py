@@ -213,8 +213,8 @@ def trend_card(t, now):
         sc = t.get("score", {})
         boxes = (f'<div><p class="k">Peaked at</p><p class="v mono">{hm(sc["actual_peak"])}</p></div><div></div>')
         if sc.get("median_model_err") is not None:
-            txt = (f'Forecasts were off by {sc["median_model_err"]:.0f} min; the naive guess by '
-                   f'{sc["median_naive_err"]:.0f} min. The range caught the peak {sc["coverage"]:.0%} of the time.')
+            txt = (f'Forecasts were off by {sc["median_model_err"]:.1f} min; the naive guess by '
+                   f'{sc["median_naive_err"]:.1f} min. The range caught the peak {sc["coverage"]:.0%} of the time.')
         else:
             txt = "Peaked before Peak could make a confident forecast."
     elif fit.get("confident"):
