@@ -36,3 +36,8 @@ GROQ_MODEL = "openai/gpt-oss-120b"        # llama-3.3-70b-versatile is no longer
 GROQ_FALLBACK_MODEL = "openai/gpt-oss-20b"
 RISING_MIN_COUNT = 5            # words shown in the dashboard's "rising" list need at least this per minute
 RISING_TOP_N = 8
+
+# --- Replay clips of busy periods ---
+CLIP_BEFORE_MIN = 40            # minutes saved before a trend is flagged (covers the 15-min warm-up)
+CLIP_AFTER_MIN = 60             # minutes saved after it, so the rise, peak and fade are all in the clip
+CLIP_CHECK_EVERY_MIN = 10       # how often the worker looks for finished clips to save

@@ -8,6 +8,7 @@ from db import get_db
 from counter import MinuteCounter
 from detector import SpikeDetector
 from rawlog import RawLog
+import clips
 import config
 import jetstream
 import store
@@ -67,6 +68,9 @@ async def run(args):
         }
         # write in the background so reading the firehose never pauses
         asyncio.create_task(asyncio.to_thread(write_minute, db, minute, counts, flags, status))
+        if raw and detector.minutes % config.CLIP_CHECK_EVERY_MIN == 0:
+            # live only: save replay clips around trends that have finished unfolding
+            asyncio.create_task(asyncio.to_thread(clips.save_pending, db))
 
     await asyncio.sleep(3)  # let the last background writes finish (replay mode)
 
