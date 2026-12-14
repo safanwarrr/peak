@@ -56,3 +56,15 @@ NSFW_LABELS = {"porn", "sexual", "nudity", "graphic-media", "gore", "nsfl"}
 # a new post counts as "same topic" if its score (cosine mapped to 0..1) against a trend's centre is at least this.
 # Measured on real posts: 'christmas tree' vs 'christmas' 81% of posts pass; 'trump' 7%, 'bucket' 20% (voyage).
 MERGE_MIN_SCORE = {"voyage": 0.80, "local": 0.70}
+
+# --- Forecasting and self-scoring (milestone 5) ---
+FIT_PRE_MINUTES = 30            # history before the flag used for the baseline and the fit
+FIT_MIN_MINUTES = 8             # need at least this many minutes of data to fit
+FIT_MIN_TOTAL = 30              # ...and at least this many extra posts above normal
+FIT_MAX_AHEAD_MIN = 240         # peak can't be predicted further ahead than this
+BOOTSTRAP_N = 100               # refits used for the 90% range
+FORECAST_SENTENCE_EVERY_MIN = 5 # how often the AI rewrites each trend's forecast sentence
+PEAKING_WINDOW_MIN = 2          # within this many minutes of the predicted peak = "Peaking"
+RESOLVE_FRACTION = 0.4          # resolved when the rate stays below 40% of its max...
+RESOLVE_QUIET_MIN = 10          # ...for 10 minutes after the max
+TREND_MAX_AGE_H = 6             # give up on trends that never resolve

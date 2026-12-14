@@ -11,6 +11,7 @@ from counter import MinuteCounter
 from detector import SpikeDetector
 from rawlog import RawLog
 import clips
+import forecast
 import config
 import jetstream
 import store
@@ -37,7 +38,7 @@ async def run(args):
     db = get_db(config.MONGODB_DB + '_replay' if args.replay else None)
     store.setup(db)
     counter, detector = MinuteCounter(), SpikeDetector()
-    flag_q = start_agents(db)
+    flag_q, forecast_q = start_agents(db)
     raw = None if args.replay else RawLog()
     source = replay(args.replay, args.speed) if args.replay else jetstream.stream()
     started = time.time()
@@ -72,13 +73,13 @@ async def run(args):
             "rising": [{"term": t, "count": x, "baseline": round(l, 1), "z": round(z, 1)} for z, t, x, l in top],
         }
         # write in the background so reading the firehose never pauses
-        asyncio.create_task(asyncio.to_thread(write_minute, db, minute, counts, flags, status))
+        asyncio.create_task(asyncio.to_thread(write_minute, db, minute, counts, flags, status, forecast_q))
         if raw and detector.minutes % config.CLIP_CHECK_EVERY_MIN == 0:
             # live only: save replay clips around trends that have finished unfolding
             asyncio.create_task(asyncio.to_thread(clips.save_pending, db))
 
     await asyncio.sleep(3)  # let the last background writes finish (replay mode)
-    while not flag_q.empty():  # and the last trends get explained
+    while not (flag_q.empty() and forecast_q.empty()):  # and the last trends get explained and forecast
         await asyncio.sleep(2)
 
 
@@ -100,11 +101,24 @@ def start_agents(db):
                 print(f"[agents] failed on '{flag['term']}': {e!r}")
 
     threading.Thread(target=loop, daemon=True).start()
-    return q
+
+    fq = queue.Queue()
+
+    def forecast_loop():
+        while True:
+            minute = fq.get()
+            try:
+                forecast.run_all(db, minute, explainer)
+            except Exception as e:
+                print(f"[forecast] failed at {minute:%H:%M}: {e!r}")
+
+    threading.Thread(target=forecast_loop, daemon=True).start()
+    return q, fq
 
 
-def write_minute(db, minute, counts, flags, status):
+def write_minute(db, minute, counts, flags, status, forecast_q):
     store.write_minute(db, minute, counts)
+    forecast_q.put(minute)  # forecast once this minute's counts are stored
     for f in flags:
         db.spikes.insert_one({**f, "minute": minute})
     db.status.replace_one({"_id": "worker"}, status, upsert=True)

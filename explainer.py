@@ -75,3 +75,25 @@ class Explainer:
         return {"title": str(out["title"])[:60], "one_line": str(out["one_line"])[:200],
                 "category": out["category"] if out["category"] in CATEGORIES else "other",
                 "safe_for_demo": out["safe_for_demo"] is True}
+
+
+FORECAST_SYSTEM = (
+    "You write one short forecast sentence for a live trends dashboard. Use only the numbers given. "
+    "Times are HH:MM. Round post counts (e.g. ~4k). At most 22 words, plain English, no hype. "
+    'Reply as JSON: {"sentence": "..."}. Example: {"sentence": "Likely to peak around 16:40 (16:25-17:00), ~4k more posts."}'
+)
+
+
+def _forecast_sentence(self, title, now, fit, status):
+    more = max(fit["K"] - fit["so_far"], 0)
+    tense = "in the past" if fit["t0_at"] <= now else "still ahead"
+    facts = (f"Trend: {title}\nNow: {now:%H:%M}\nStatus: {status} (the predicted peak is {tense})\n"
+             f"Predicted peak: {fit['t0_at']:%H:%M} (90% range {fit['t0_lo_at']:%H:%M}-{fit['t0_hi_at']:%H:%M})\n"
+             f"Extra posts so far: {fit['so_far']:.0f}; predicted extra posts still to come: {more:.0f} "
+             f"(range {max(fit['K_lo'] - fit['so_far'], 0):.0f}-{max(fit['K_hi'] - fit['so_far'], 0):.0f})")
+    out = self._ask([{"role": "system", "content": FORECAST_SYSTEM}, {"role": "user", "content": facts}])
+    s = out.get("sentence") if isinstance(out, dict) else None
+    return str(s)[:200] if s else None
+
+
+Explainer.forecast_sentence = _forecast_sentence
