@@ -3,13 +3,14 @@ from pymongo.errors import CollectionInvalid
 import config
 
 
-def setup(db):
-    """Create the time-series collection once; safe to call every start."""
+def setup(db, expire=True):
+    """Create the time-series collection once; safe to call every start. Replays use
+    expire=False: a clip recorded days ago would otherwise be deleted as it's replayed."""
     try:
         db.create_collection(
             "term_counts",
             timeseries={"timeField": "minute", "metaField": "term", "granularity": "minutes"},
-            expireAfterSeconds=config.TERM_COUNTS_TTL_S,
+            **({"expireAfterSeconds": config.TERM_COUNTS_TTL_S} if expire else {}),
         )
         print("[store] created time-series collection term_counts")
     except CollectionInvalid:
@@ -19,8 +20,14 @@ def setup(db):
 
 def write_minute(db, minute, counts: dict) -> int:
     """Store every term with count >= MIN_COUNT_TO_STORE for this minute. Returns how many."""
-    docs = [{"minute": minute, "term": t, "count": c}
-            for t, c in counts.items() if c >= config.MIN_COUNT_TO_STORE]
+    return write_minutes(db, [(minute, counts)])
+
+
+def write_minutes(db, batch, min_count=None) -> int:
+    """Store several minutes in one request (the free cluster is slow per request)."""
+    min_count = min_count or config.MIN_COUNT_TO_STORE
+    docs = [{"minute": m, "term": t, "count": c}
+            for m, counts in batch for t, c in counts.items() if c >= min_count]
     if docs:
         db.term_counts.insert_many(docs, ordered=False)
     return len(docs)
@@ -55,6 +62,7 @@ def setup_vectors(db, embedder, wait=True):
 
 def reset_replay(db):
     """Empty the replay database before a replay, keeping its indexes (the vector index is slow to rebuild)."""
-    for name in ("term_counts", "trends", "trend_posts", "forecasts", "spikes", "status", "clips"):
+    db.term_counts.drop()   # recreated without auto-expiry by setup(db, expire=False)
+    for name in ("trends", "trend_posts", "forecasts", "spikes", "status", "clips"):
         if name in db.list_collection_names():
             db[name].delete_many({})

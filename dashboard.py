@@ -222,7 +222,11 @@ def trend_card(t, now):
         boxes = (f'<div><p class="k">Peak around</p><p class="v mono">{hm(fit["t0_at"])}</p>'
                  f'<p class="r mono">{hm(fit["t0_lo_at"])} to {hm(fit["t0_hi_at"])}</p></div>'
                  f'<div><p class="k">Still to come</p><p class="v mono">{short(more)}</p><p class="r">posts</p></div>')
-        txt = clean(t.get("ai_sentence") or t.get("template_sentence", ""))
+        # use the AI's wording only while it still matches the numbers shown (peak within 2 min, posts within 30%)
+        ai_ok = (t.get("ai_sentence") and t.get("ai_t0") is not None
+                 and t.get("status_label") in ("Rising", "Peaking") and abs(fit["t0"] - t["ai_t0"]) <= 2
+                 and abs(more - t.get("ai_more", -1e9)) <= max(0.3 * more, 50))
+        txt = clean(t["ai_sentence"] if ai_ok else t.get("template_sentence", ""))
     else:
         boxes = '<div><p class="k">Peak around</p><p class="v mono">...</p></div><div></div>'
         txt = clean(t.get("template_sentence") or "Gathering a few minutes of data before forecasting.")
@@ -261,7 +265,7 @@ def report_html():
             f'<p class="small">trends, {len(covered)} forecasts</p></div></div>')
 
 
-@st.fragment(run_every=15)
+@st.fragment(run_every=int(os.getenv("PEAK_REFRESH_S", "15")))
 def live():
     try:
         render()
@@ -346,7 +350,7 @@ def render():
                         f'<span class="mono"><span class="x">{r["count"] / max(r["baseline"], 1):.1f}x</span> '
                         f'<span class="c">{r["count"]}/min</span></span>{spark_svg(x)}</div>')
         h.append('<div class="rows">' + "".join(rows) + '</div>')
-    h.append(f'<p class="foot">Data up to {hm(now)} London time. Updates every 15 seconds. '
+    h.append(f'<p class="foot">Data up to {hm(now)} London time. Updates every {os.getenv("PEAK_REFRESH_S", "15")} seconds. '
              f'Bluesky Jetstream, MongoDB Atlas time series and vector search, Voyage AI, Groq.</p></div>')
     st.html("".join(h))
 

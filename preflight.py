@@ -54,7 +54,8 @@ if __name__ == "__main__":
     print("Preflight checks:")
     ok = check("MongoDB Atlas", atlas, True)
     ok &= check("Groq (AI explanations)", groq, True)
-    ok &= check("Voyage AI (embeddings)", voyage, False)
+    if not replay:   # replays reuse saved embeddings, so don't spend one of Voyage's 3 requests a minute
+        ok &= check("Voyage AI (embeddings)", voyage, False)
     if not replay:
         ok &= check("Bluesky Jetstream", jetstream, True)
     if not ok:

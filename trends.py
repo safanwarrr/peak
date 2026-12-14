@@ -89,21 +89,19 @@ def wait_until_searchable(db, emb, tid, vector, timeout=20):
 
 
 def varied_sample(db, emb, trend_id, k):
-    """Pick k posts that cover the trend without near-duplicates: $vectorSearch around the
-    trend's centre, then greedily take the post least similar to those already picked."""
-    docs = list(db.trend_posts.find({"trend_id": trend_id, emb.field: {"$exists": True}},
-                                    {emb.field: 1}))
-    if not docs:
-        return []
-    centre = np.mean([d[emb.field] for d in docs], axis=0).tolist()
-    cands = [c for c in db.trend_posts.aggregate([
-        {"$vectorSearch": {"index": f"vec_{emb.provider}", "path": emb.field, "queryVector": centre,
-                           "numCandidates": 200, "limit": 60, "filter": {"trend_id": trend_id}}},
-    ]) if not is_nsfw(c)]
+    """Pick k posts that cover the trend without near-duplicates: the 60 posts closest to the
+    trend's centre, then greedily take the post least similar to those already picked.
+    Done in Python on the stored vectors (a plain read sees new posts at once, while
+    $vectorSearch only sees them ~10 s later, which would hold up the card)."""
+    cands = [d for d in db.trend_posts.find({"trend_id": trend_id, emb.field: {"$exists": True}})
+             if not is_nsfw(d)]
     if not cands:
         return []
-    V = np.array([c[emb.field] for c in cands])
+    V = np.array([c[emb.field] for c in cands], dtype=float)
     V /= np.linalg.norm(V, axis=1, keepdims=True)
+    centre = V.mean(axis=0)
+    order = np.argsort(-(V @ centre))[:60]
+    cands, V = [cands[i] for i in order], V[order]
     picked = [0]  # start with the post closest to the centre
     while len(picked) < min(k, len(cands)):
         sim_to_picked = (V @ V[picked].T).max(axis=1)
@@ -139,7 +137,6 @@ def handle_flag(db, emb, explainer, flag, recent, minute):
             for p, v in zip(posts, vectors) if p["uri"] not in have]
     if docs:
         db.trend_posts.insert_many(docs)
-        wait_until_searchable(db, emb, tid, docs[0][emb.field])
 
     trend = db.trends.find_one({"_id": tid})
     sample = varied_sample(db, emb, tid, config.SAMPLE_POSTS)
@@ -153,4 +150,8 @@ def handle_flag(db, emb, explainer, flag, recent, minute):
         "sample": [s["text"][:200] for s in sample[:5]]}})
     print(f"[trends] {trend['terms']} -> {info.get('title')!r}: {info.get('one_line')!r}"
           + (f"  [HIDDEN: {hidden_reason}]" if hidden_reason else ""))
+    if docs:
+        # card is up; now wait until Atlas can search these posts, so the next flag
+        # (often in the same minute) can merge with this trend
+        wait_until_searchable(db, emb, tid, docs[0][emb.field])
     return tid

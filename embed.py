@@ -6,15 +6,14 @@ import config
 
 
 class Embedder:
-    def __init__(self):
+    def __init__(self, cache=None):
         self.provider, self.dim, self._local, self._voyage = None, None, None, None
+        self.cache = cache   # optional MongoDB collection: replays reuse vectors instead of calling Voyage again
         self._calls, self._lock = [], threading.Lock()
         if config.VOYAGE_API_KEY:
             try:
                 import voyageai
                 self._voyage = voyageai.Client(api_key=config.VOYAGE_API_KEY, max_retries=2)
-                self._wait_for_slot()  # the test call counts towards the rate limit too
-                self._voyage.embed(["test"], model=config.VOYAGE_MODEL, output_dimension=config.VOYAGE_DIM)
                 self.provider, self.dim = "voyage", config.VOYAGE_DIM
             except Exception as e:
                 if "RateLimit" in type(e).__name__ or "429" in str(e):
@@ -46,6 +45,22 @@ class Embedder:
 
     def embed(self, texts):
         texts = [t[:2000] for t in texts]
+        if self.cache is None:
+            return self._embed(texts)
+        import hashlib
+        keys = [hashlib.sha1(f"{self.provider}|{t}".encode()).hexdigest() for t in texts]
+        found = {d["_id"]: d["v"] for d in self.cache.find({"_id": {"$in": keys}})}
+        missing = [i for i, k in enumerate(keys) if k not in found]
+        if missing:
+            provider = self.provider
+            new = self._embed([texts[i] for i in missing])
+            if self.provider == provider:   # don't save vectors from a model we switched away from mid-call
+                self.cache.insert_many([{"_id": keys[i], "v": v} for i, v in zip(missing, new)], ordered=False)
+            for i, v in zip(missing, new):
+                found[keys[i]] = v
+        return [found[k] for k in keys]
+
+    def _embed(self, texts):
         if self.provider == "voyage":
             for attempt in range(4):
                 try:

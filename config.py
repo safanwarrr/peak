@@ -71,3 +71,9 @@ TREND_MAX_AGE_H = 6             # give up on trends that never resolve
 # Every 90% peak range is at least this many minutes either side. Learned from 356 forecasts on
 # 20 simulated bursty trends: +/-22 min made the range catch the real peak ~89-94% of the time.
 MIN_RANGE_HALF_MIN = 22
+
+# replay: race through the quiet part, then slow to normal replay speed this many minutes before the first spike
+FASTFORWARD_LEAD_MIN = 0
+REPLAY_AFTER_PEAK_MIN = 2  # keep normal replay speed until this long after the word's busiest minute
+REPLAY_TURBO_SPEED = 180   # then this fast until the trend peaks and gets graded
+REPLAY_MIN_COUNT_TO_STORE = 5   # replays save fewer rare words so the free cluster keeps up

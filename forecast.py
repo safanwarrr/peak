@@ -1,6 +1,7 @@
 """Forecaster: fits an S-shaped (logistic) curve to each trend's running total of posts,
 predicts when it will peak and how big it gets, with a 90% range from bootstrap refits."""
 from datetime import timedelta
+import threading
 import numpy as np
 from scipy.optimize import curve_fit
 import config
@@ -150,7 +151,8 @@ def template_sentence(fc, start, now):
     at = lambda t: (start + timedelta(minutes=t)).strftime("%H:%M")
     more = max(fc["K"] - fc["so_far"], 0)
     when = "Peaked" if fc["t0"] < (now - start).total_seconds() / 60 else "Likely to peak"
-    return f"{when} around {at(fc['t0'])} ({at(fc['t0_lo'])}–{at(fc['t0_hi'])}), ~{more:,.0f} more posts expected."
+    tail = "almost over." if when == "Peaked" and more < 20 else f"~{more:,.0f} more posts expected."
+    return f"{when} around {at(fc['t0'])} ({at(fc['t0_lo'])} to {at(fc['t0_hi'])}), {tail}"
 
 
 def score(db, trend, start, peak_i):
@@ -168,6 +170,20 @@ def score(db, trend, start, peak_i):
             "median_model_err": float(np.median(model)) if model else None,
             "median_naive_err": float(np.median(naive)) if naive else None,
             "coverage": float(np.mean(covered)) if covered else None}
+
+
+def _ai_sentence(db, explainer, trend_id, title, now, fit_, st):
+    """Ask the AI for the forecast sentence without holding up the next forecast (it takes a few seconds)."""
+    try:
+        s = explainer.forecast_sentence(title, now, fit_, st)
+    except Exception as e:
+        print(f"[forecast] AI sentence failed: {e!r}")
+        return
+    if s:
+        # remember which forecast the AI was describing, so the page can tell when it's out of date;
+        # only save it if the trend is still before its peak by the time the answer arrives
+        db.trends.update_one({"_id": trend_id, "status_label": {"$in": ["Rising", "Peaking"]}}, {"$set": {
+            "ai_sentence": s, "ai_t0": fit_["t0"], "ai_more": max(fit_["K"] - fit_["so_far"], 0)}})
 
 
 def run_all(db, now, explainer=None):
@@ -207,7 +223,10 @@ def run_all(db, now, explainer=None):
             last = last.replace(tzinfo=now.tzinfo) if last and not last.tzinfo else last
             # the AI only rewrites while the peak is still ahead; after that the template says it all
             if explainer and fc["confident"] and st in ("Rising", "Peaking") and (not last or now - last >= timedelta(minutes=config.FORECAST_SENTENCE_EVERY_MIN)):
-                s = explainer.forecast_sentence(trend.get("title") or trend["terms"][0], now, update["fit"], st)
-                if s:
-                    update["ai_sentence"], update["ai_sentence_at"] = s, now
-        db.trends.update_one({"_id": trend["_id"]}, {"$set": update})
+                update["ai_sentence_at"] = now   # claim this slot now; the AI call runs on the side
+                threading.Thread(target=_ai_sentence, daemon=True, args=(
+                    db, explainer, trend["_id"], trend.get("title") or trend["terms"][0], now, update["fit"], st)).start()
+        ops = {"$set": update}
+        if st not in ("Rising", "Peaking"):
+            ops["$unset"] = {"ai_sentence": "", "ai_t0": "", "ai_more": ""}   # past the peak: the always-current template takes over
+        db.trends.update_one({"_id": trend["_id"]}, ops)

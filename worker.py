@@ -20,27 +20,47 @@ import trends
 
 async def replay(path, speed):
     """Feed posts from a saved jsonl file, keeping their original spacing divided by `speed`
-    (speed 0 = as fast as possible)."""
-    prev = None
+    (speed 0 = as fast as possible). Demo pacing when the file has a spike in it:
+    top speed through the quiet part, `speed` from the spike until just after the word's
+    busiest minute (the part worth watching), then REPLAY_TURBO_SPEED until it's graded.
+    The pacing looks ahead in the file; the forecaster never does."""
+    from fastforward import scan
+    plan = scan(path) if speed > 0 else {}
+    flag_us, peak_us = plan.get("first_flag_us"), plan.get("peak_us")
+    if flag_us:
+        slow_from = flag_us - config.FASTFORWARD_LEAD_MIN * 60_000_000
+        turbo_from = max(peak_us or 0, flag_us) + config.REPLAY_AFTER_PEAK_MIN * 60_000_000
+        print(f"[replay] top speed to the first spike ('{plan['term']}'), {speed:g}x until just after "
+              f"its peak, then {config.REPLAY_TURBO_SPEED:g}x until it's graded")
+    prev, n = None, 0
     with open(path) as f:
         for line in f:
             post = json.loads(line)
-            if prev is not None and speed > 0:
-                gap = (post["time_us"] - prev) / 1e6 / speed
+            t = post["time_us"]
+            pace = speed
+            if flag_us:
+                pace = 0 if t < slow_from else (speed if t < turbo_from else config.REPLAY_TURBO_SPEED)
+            if prev is not None and pace > 0:
+                gap = (t - prev) / 1e6 / pace
                 if gap > 0.001:
                     await asyncio.sleep(min(gap, 5))
-            prev = post["time_us"]
+            else:
+                n += 1
+                if n % 2000 == 0:
+                    await asyncio.sleep(0)  # let the rest of the worker run
+            prev = t
             yield None, post
 
 
 async def run(args):
     # replays go to a separate database so they never mix with live data
     db = get_db(config.MONGODB_DB + '_replay' if args.replay else None)
-    store.setup(db)
     if args.replay:
         store.reset_replay(db)
+    store.setup(db, expire=not args.replay)
     counter, detector = MinuteCounter(), SpikeDetector()
     flag_q, forecast_q = start_agents(db)
+    write_q = start_writer(db, forecast_q)
     raw = None if args.replay else RawLog()
     source = replay(args.replay, args.speed) if args.replay else jetstream.stream()
     started = time.time()
@@ -61,6 +81,7 @@ async def run(args):
 
         print(f"[{minute:%H:%M}] {n_posts} posts ({n_posts/60:.1f}/s), {len(counts)} terms, "
               f"{len(detector.lam)} baselines, lag {lag:.1f}s"
+              + (f", t+{time.time() - started:.0f}s" if args.replay else "")
               + (f", WARMING UP ({config.WARMUP_MINUTES - detector.minutes} min left)" if detector.warming_up else ""))
         print("         top z: " + ", ".join(f"{t}={x} (base {l:.1f}, z {z:.1f})" for z, t, x, l in top[:3]))
         for f in flags:
@@ -75,14 +96,16 @@ async def run(args):
             "rising": [{"term": t, "count": x, "baseline": round(l, 1), "z": round(z, 1)} for z, t, x, l in top],
         }
         # write in the background so reading the firehose never pauses
-        asyncio.create_task(asyncio.to_thread(write_minute, db, minute, counts, flags, status, forecast_q))
+        write_q.put((minute, counts, flags, status))
         if raw and detector.minutes % config.CLIP_CHECK_EVERY_MIN == 0:
             # live only: save replay clips around trends that have finished unfolding
             asyncio.create_task(asyncio.to_thread(retry, clips.save_pending, db, what="saving clips"))
 
-    await asyncio.sleep(3)  # let the last background writes finish (replay mode)
-    while not (flag_q.empty() and forecast_q.empty()):  # and the last trends get explained and forecast
-        await asyncio.sleep(2)
+    # replay finished: wait until every minute is saved, every spike explained and the last
+    # minute forecast (and graded), not just until the queues look empty
+    for q in (write_q, flag_q, forecast_q):
+        await asyncio.to_thread(q.join)
+    print("[worker] replay finished")
 
 
 def start_agents(db):
@@ -90,7 +113,8 @@ def start_agents(db):
     thread, one flag at a time (so two flags in the same minute can merge correctly)."""
     from embed import Embedder
     from explainer import Explainer
-    emb, explainer = Embedder(), Explainer(cache=get_db().llm_cache)
+    main = get_db()   # caches live in the main database so every replay can reuse them
+    emb, explainer = Embedder(cache=main.emb_cache), Explainer(cache=main.llm_cache)
     store.setup_vectors(db, emb)
     q = queue.Queue()
 
@@ -101,6 +125,7 @@ def start_agents(db):
                 retry(trends.handle_flag, db, emb, explainer, flag, recent, minute, what=f"handling '{flag['term']}'")
             except Exception as e:
                 print(f"[agents] failed on '{flag['term']}': {e!r}")
+            q.task_done()
 
     threading.Thread(target=loop, daemon=True).start()
 
@@ -108,32 +133,60 @@ def start_agents(db):
 
     def forecast_loop():
         while True:
-            minute = fq.get()
+            minute, taken = fq.get(), 1
+            # if we've fallen behind (fast replays), jump to the newest minute: each forecast is
+            # made "as of" its minute, so skipping only means fewer forecasts, never peeking ahead
+            while not fq.empty():
+                minute, taken = fq.get(), taken + 1
             try:
                 retry(forecast.run_all, db, minute, explainer, what=f"forecasting {minute:%H:%M}")
             except Exception as e:
                 print(f"[forecast] failed at {minute:%H:%M}: {e!r}")
+            for _ in range(taken):
+                fq.task_done()
 
     threading.Thread(target=forecast_loop, daemon=True).start()
     return q, fq
 
 
-def write_minute(db, minute, counts, flags, status, forecast_q):
-    retry(_write_minute, db, minute, counts, flags, status, what=f"saving minute {minute:%H:%M}")
-    forecast_q.put(minute)  # forecast once this minute's counts are stored
+def start_writer(db, forecast_q):
+    """One thread saves finished minutes to Atlas. If several are waiting (fast replays, or
+    after an outage) they go in a single request, since each request costs ~3 s on the free tier."""
+    q = queue.Queue()
+
+    def loop():
+        while True:
+            batch = [q.get()]
+            while not q.empty():
+                batch.append(q.get())
+            span = f"{batch[0][0]:%H:%M}" + (f"-{batch[-1][0]:%H:%M}" if len(batch) > 1 else "")
+            try:
+                retry(_write_batch, db, batch, what=f"saving {span}")
+            except Exception as e:
+                print(f"[store] failed to save {span}: {e!r}")
+            for minute, *_ in batch:
+                forecast_q.put(minute)  # forecast once the minute's counts are stored
+            for _ in batch:
+                q.task_done()
+
+    threading.Thread(target=loop, daemon=True).start()
+    return q
 
 
-def _write_minute(db, minute, counts, flags, status):
-    # safe to repeat after a failed attempt: clear anything half-written for this minute first
-    db.term_counts.delete_many({"minute": minute})
-    store.write_minute(db, minute, counts)
-    for f in flags:
-        db.spikes.replace_one({"term": f["term"], "minute": minute}, {**f, "minute": minute}, upsert=True)
-    db.status.replace_one({"_id": "worker"}, status, upsert=True)
+def _write_batch(db, batch):
+    # safe to repeat after a failed attempt: clear anything half-written for these minutes first
+    minutes = [m for m, *_ in batch]
+    db.term_counts.delete_many({"minute": {"$in": minutes}})
+    store.write_minutes(db, [(m, counts) for m, counts, _, _ in batch],
+                        config.REPLAY_MIN_COUNT_TO_STORE if db.name.endswith("_replay") else None)
+    for minute, _, flags, _ in batch:
+        for f in flags:
+            db.spikes.replace_one({"term": f["term"], "minute": minute}, {**f, "minute": minute}, upsert=True)
+    db.status.replace_one({"_id": "worker"}, batch[-1][3], upsert=True)
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--replay", help="feed from a saved data/raw_*.jsonl instead of the live firehose")
-    p.add_argument("--speed", type=float, default=10, help="replay speed multiplier (0 = max)")
+    p.add_argument("--speed", type=float, default=20, help="replay speed multiplier (0 = max)")
     asyncio.run(run(p.parse_args()))

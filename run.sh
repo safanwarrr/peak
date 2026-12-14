@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Start Peak: the worker in the background and the dashboard in front.
 #   ./run.sh                                  live from the Bluesky firehose
-#   ./run.sh --replay data/clips/clip_X.jsonl replay a saved file at 10x speed
+#   ./run.sh --replay data/clips/clip_X.jsonl replay a saved file (skips to the spike, 20x while it rises, then 180x)
 #   ./run.sh --replay FILE --speed 20         ...or any speed
 # Stop with Ctrl+C (stops both).
 set -euo pipefail
 cd "$(dirname "$0")"
 
-REPLAY=""; SPEED=10; PORT="${PORT:-8501}"
+REPLAY=""; SPEED=20; PORT="${PORT:-8501}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --replay) REPLAY="$2"; shift 2 ;;
@@ -29,6 +29,10 @@ if [ -n "$REPLAY" ] && [ ! -f "$REPLAY" ]; then
   echo "Replay file not found: $REPLAY"; ls data/clips/*.jsonl 2>/dev/null | sed 's/^/  available: /'; exit 1
 fi
 
+if lsof -ti tcp:"$PORT" >/dev/null 2>&1; then
+  echo "Port $PORT is already in use: is Peak already running in another tab? Stop it with Ctrl+C there, or use --port 8502."
+  exit 1
+fi
 .venv/bin/python preflight.py ${REPLAY:+--replay} || exit 1
 
 mkdir -p logs
@@ -36,6 +40,7 @@ if [ -n "$REPLAY" ]; then
   echo "Replaying $REPLAY at ${SPEED}x into the replay database"
   .venv/bin/python -u worker.py --replay "$REPLAY" --speed "$SPEED" > logs/worker.log 2>&1 &
   export PEAK_DASH_DB="$(.venv/bin/python -c 'import config; print(config.MONGODB_DB + "_replay")')"
+  export PEAK_REFRESH_S=3   # replays move fast, so refresh the page more often
 else
   echo "Going live on the Bluesky firehose"
   .venv/bin/python -u worker.py > logs/worker.log 2>&1 &
@@ -57,4 +62,10 @@ echo "Worker running (log: logs/worker.log). Dashboard: http://localhost:$PORT"
 DASH=$!
 # if either one stops, stop the other too
 while kill -0 $WORKER 2>/dev/null && kill -0 $DASH 2>/dev/null; do sleep 2; done
-if ! kill -0 $WORKER 2>/dev/null && [ -z "$REPLAY" ]; then echo "Worker stopped unexpectedly; see logs/worker.log"; fi
+if [ -n "$REPLAY" ] && kill -0 $DASH 2>/dev/null; then
+  # replay finished: keep the page up so the graded result stays on screen
+  echo "Replay finished. The dashboard stays up; press Ctrl+C to stop."
+  wait $DASH 2>/dev/null || true
+elif ! kill -0 $WORKER 2>/dev/null; then
+  echo "Worker stopped unexpectedly; see logs/worker.log"
+fi
