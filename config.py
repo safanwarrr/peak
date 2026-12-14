@@ -34,3 +34,5 @@ BASELINE_PRUNE = 0.02           # forget terms whose baseline drops below this
 # --- LLM agents (milestone 4) ---
 GROQ_MODEL = "openai/gpt-oss-120b"        # llama-3.3-70b-versatile is no longer on Groq
 GROQ_FALLBACK_MODEL = "openai/gpt-oss-20b"
+RISING_MIN_COUNT = 5            # words shown in the dashboard's "rising" list need at least this per minute
+RISING_TOP_N = 8

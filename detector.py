@@ -32,7 +32,7 @@ class SpikeDetector:
             x = counts.get(term, 0)
             lam = self.baseline(term) if self.minutes else x
             z = self.zscore(x, lam)
-            if x >= config.SPIKE_MIN_COUNT:
+            if x >= config.RISING_MIN_COUNT:
                 scored.append((z, term, x, lam))
             if not self.warming_up and x >= config.SPIKE_MIN_COUNT and z >= config.SPIKE_Z:
                 self.streak[term] = self.streak.get(term, 0) + 1
@@ -48,4 +48,4 @@ class SpikeDetector:
                 self.lam[term] = new
         self.minutes += 1
         scored.sort(reverse=True)
-        return new_flags, scored[:5]
+        return new_flags, scored[:config.RISING_TOP_N]
