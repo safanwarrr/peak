@@ -1,0 +1,156 @@
+"""Turns a flagged word into a trend: embed its posts, merge it into an existing live trend
+if the posts are about the same thing (via $vectorSearch), then explain it."""
+from collections import Counter
+from datetime import datetime, timezone
+import numpy as np
+import config
+
+
+def posts_for(term, recent):
+    """Most recent distinct posts (from the in-memory buffer) that used this term."""
+    seen, out = set(), []
+    for _, post, ts in reversed(recent):
+        if term in ts and post["uri"] not in seen:
+            seen.add(post["uri"])
+            out.append(post)
+            if len(out) >= config.POSTS_PER_TREND:
+                break
+    return out
+
+
+def is_nsfw(post):
+    return bool(set(post.get("labels") or []) & config.NSFW_LABELS)
+
+
+def live_trend_ids(db):
+    return {t["_id"] for t in db.trends.find({"status": {"$ne": "resolved"}}, {"_id": 1})}
+
+
+_ready_indexes = set()
+
+
+def ensure_index(db, emb):
+    """Make sure the vector index for the current model exists (it changes if Voyage falls back)."""
+    if emb.provider not in _ready_indexes:
+        import store
+        store.setup_vectors(db, emb)
+        _ready_indexes.add(emb.provider)
+
+
+def find_match(db, emb, vectors, posts):
+    """Return (trend_id or None, share). Two checks:
+    1. the same posts already belong to a live trend (e.g. 'taylor' and 'taylor swift' flag together);
+    2. $vectorSearch: each post's nearest stored post (if similar enough) votes for its trend."""
+    live = live_trend_ids(db)
+    if not live:
+        return None, 0.0
+    uris = [p["uri"] for p in posts]
+    owners = Counter(d["trend_id"] for d in db.trend_posts.find(
+        {"uri": {"$in": uris}, "trend_id": {"$in": list(live)}}, {"trend_id": 1}))
+    if owners:
+        tid, n = owners.most_common(1)[0]
+        if n / len(posts) > config.MERGE_SHARE:
+            return tid, n / len(posts)
+    # $vectorSearch with the centre of the new posts finds which live trends are nearby
+    V = np.array(vectors, dtype=float)
+    V /= np.linalg.norm(V, axis=1, keepdims=True)
+    hits = db.trend_posts.aggregate([
+        {"$vectorSearch": {"index": f"vec_{emb.provider}", "path": emb.field, "queryVector": V.mean(0).tolist(),
+                           "numCandidates": 200, "limit": 30}},
+        {"$project": {"trend_id": 1}},
+    ])
+    nearby = Counter(h["trend_id"] for h in hits if h["trend_id"] in live)
+    best, best_share = None, 0.0
+    for tid, _ in nearby.most_common(2):
+        # what share of the new posts sit close to that trend's centre?
+        T = np.array([d[emb.field] for d in db.trend_posts.find({"trend_id": tid, emb.field: {"$exists": True}},
+                                                                 {emb.field: 1})], dtype=float)
+        centre = T.mean(0)
+        centre /= np.linalg.norm(centre)
+        share = float((((1 + V @ centre) / 2) >= config.MERGE_MIN_SCORE[emb.provider]).mean())
+        if share > best_share:
+            best, best_share = tid, share
+    return (best if best_share > config.MERGE_SHARE else None), best_share
+
+
+def wait_until_searchable(db, emb, tid, vector, timeout=20):
+    """Atlas adds new posts to the vector index a few seconds after insert; wait so the
+    next flag (often in the same minute) can merge with this trend."""
+    import time
+    end = time.time() + timeout
+    while time.time() < end:
+        hit = list(db.trend_posts.aggregate([
+            {"$vectorSearch": {"index": f"vec_{emb.provider}", "path": emb.field, "queryVector": vector,
+                               "numCandidates": 10, "limit": 1, "filter": {"trend_id": tid}}}]))
+        if hit:
+            return True
+        time.sleep(1)
+    return False
+
+
+def varied_sample(db, emb, trend_id, k):
+    """Pick k posts that cover the trend without near-duplicates: $vectorSearch around the
+    trend's centre, then greedily take the post least similar to those already picked."""
+    docs = list(db.trend_posts.find({"trend_id": trend_id, emb.field: {"$exists": True}},
+                                    {emb.field: 1}))
+    if not docs:
+        return []
+    centre = np.mean([d[emb.field] for d in docs], axis=0).tolist()
+    cands = [c for c in db.trend_posts.aggregate([
+        {"$vectorSearch": {"index": f"vec_{emb.provider}", "path": emb.field, "queryVector": centre,
+                           "numCandidates": 200, "limit": 60, "filter": {"trend_id": trend_id}}},
+    ]) if not is_nsfw(c)]
+    if not cands:
+        return []
+    V = np.array([c[emb.field] for c in cands])
+    V /= np.linalg.norm(V, axis=1, keepdims=True)
+    picked = [0]  # start with the post closest to the centre
+    while len(picked) < min(k, len(cands)):
+        sim_to_picked = (V @ V[picked].T).max(axis=1)
+        sim_to_picked[picked] = np.inf
+        picked.append(int(sim_to_picked.argmin()))
+    return [cands[i] for i in picked]
+
+
+def handle_flag(db, emb, explainer, flag, recent, minute):
+    term = flag["term"]
+    posts = posts_for(term, recent)
+    if len(posts) < 5:
+        print(f"[trends] '{term}': only {len(posts)} posts in memory, skipping")
+        return None
+    nsfw_share = sum(map(is_nsfw, posts)) / len(posts)
+    vectors = emb.embed([p["text"] for p in posts])
+    ensure_index(db, emb)
+    match, share = find_match(db, emb, vectors, posts)
+
+    if match:
+        db.trends.update_one({"_id": match}, {"$addToSet": {"terms": term}, "$set": {"last_flag": minute}})
+        tid = match
+        print(f"[trends] '{term}' MERGED into existing trend ({share:.0%} of its posts matched)")
+    else:
+        tid = db.trends.insert_one({
+            "terms": [term], "first_term": term, "created_at": minute, "last_flag": minute,
+            "status": "live", "flag": flag}).inserted_id
+        print(f"[trends] '{term}' is a NEW trend (best overlap {share:.0%})")
+
+    have = {d["uri"] for d in db.trend_posts.find({"trend_id": tid}, {"uri": 1})}
+    docs = [{"trend_id": tid, "term": term, "uri": p["uri"], "did": p["did"], "text": p["text"],
+             "time_us": p["time_us"], "labels": p.get("labels", []), "model": emb.provider, emb.field: v}
+            for p, v in zip(posts, vectors) if p["uri"] not in have]
+    if docs:
+        db.trend_posts.insert_many(docs)
+        wait_until_searchable(db, emb, tid, docs[0][emb.field])
+
+    trend = db.trends.find_one({"_id": tid})
+    sample = varied_sample(db, emb, tid, config.SAMPLE_POSTS)
+    info = explainer.explain(trend["terms"], sample or posts[:config.SAMPLE_POSTS])
+    hidden_reason = ("NSFW labels on posts" if nsfw_share > 0.3
+                     else None if info["safe_for_demo"] else (info.get("error") or "LLM marked unsafe"))
+    db.trends.update_one({"_id": tid}, {"$set": {
+        **{k: info[k] for k in ("title", "one_line", "category", "safe_for_demo")},
+        "hidden": hidden_reason is not None, "hidden_reason": hidden_reason,
+        "explained_at": datetime.now(timezone.utc),
+        "sample": [s["text"][:200] for s in sample[:5]]}})
+    print(f"[trends] {trend['terms']} -> {info.get('title')!r}: {info.get('one_line')!r}"
+          + (f"  [HIDDEN: {hidden_reason}]" if hidden_reason else ""))
+    return tid

@@ -24,3 +24,30 @@ def write_minute(db, minute, counts: dict) -> int:
     if docs:
         db.term_counts.insert_many(docs, ordered=False)
     return len(docs)
+
+
+def setup_vectors(db, embedder, wait=True):
+    """Create the trend_posts vector index for the active embedding model (in code, not the UI)
+    and wait until Atlas says it is ready to query."""
+    import time
+    from pymongo.operations import SearchIndexModel
+    if "trend_posts" not in db.list_collection_names():
+        db.create_collection("trend_posts")
+    name = f"vec_{embedder.provider}"
+    existing = {i["name"]: i for i in db.trend_posts.list_search_indexes()}
+    if name not in existing:
+        db.trend_posts.create_search_index(SearchIndexModel(
+            name=name, type="vectorSearch",
+            definition={"fields": [
+                {"type": "vector", "path": embedder.field, "numDimensions": embedder.dim, "similarity": "cosine"},
+                {"type": "filter", "path": "trend_id"},
+            ]}))
+        print(f"[store] creating vector index {name} ({embedder.dim} dims)…")
+    while wait:
+        idx = {i["name"]: i for i in db.trend_posts.list_search_indexes()}.get(name, {})
+        if idx.get("queryable"):
+            break
+        time.sleep(3)
+    db.trend_posts.create_index("trend_id")
+    db.trends.create_index("status")
+    return name

@@ -2,6 +2,8 @@
 import argparse
 import asyncio
 import json
+import queue
+import threading
 import time
 from datetime import datetime, timezone
 from db import get_db
@@ -12,6 +14,7 @@ import clips
 import config
 import jetstream
 import store
+import trends
 
 
 async def replay(path, speed):
@@ -34,6 +37,7 @@ async def run(args):
     db = get_db(config.MONGODB_DB + '_replay' if args.replay else None)
     store.setup(db)
     counter, detector = MinuteCounter(), SpikeDetector()
+    flag_q = start_agents(db)
     raw = None if args.replay else RawLog()
     source = replay(args.replay, args.speed) if args.replay else jetstream.stream()
     started = time.time()
@@ -58,6 +62,7 @@ async def run(args):
         print("         top z: " + ", ".join(f"{t}={x} (base {l:.1f}, z {z:.1f})" for z, t, x, l in top[:3]))
         for f in flags:
             print(f"  >>> SPIKE: '{f['term']}' {f['count']}/min vs baseline {f['baseline']} (z={f['z']})")
+            flag_q.put((f, list(counter.recent), minute))  # handled one at a time in the agent thread
 
         status = {
             "updated_at": datetime.now(timezone.utc), "started_at": datetime.fromtimestamp(started, timezone.utc),
@@ -73,6 +78,29 @@ async def run(args):
             asyncio.create_task(asyncio.to_thread(clips.save_pending, db))
 
     await asyncio.sleep(3)  # let the last background writes finish (replay mode)
+    while not flag_q.empty():  # and the last trends get explained
+        await asyncio.sleep(2)
+
+
+def start_agents(db):
+    """Embedding, merging and the explainer are slow network calls, so they run in their own
+    thread, one flag at a time (so two flags in the same minute can merge correctly)."""
+    from embed import Embedder
+    from explainer import Explainer
+    emb, explainer = Embedder(), Explainer()
+    store.setup_vectors(db, emb)
+    q = queue.Queue()
+
+    def loop():
+        while True:
+            flag, recent, minute = q.get()
+            try:
+                trends.handle_flag(db, emb, explainer, flag, recent, minute)
+            except Exception as e:
+                print(f"[agents] failed on '{flag['term']}': {e!r}")
+
+    threading.Thread(target=loop, daemon=True).start()
+    return q
 
 
 def write_minute(db, minute, counts, flags, status):

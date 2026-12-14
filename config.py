@@ -41,3 +41,18 @@ RISING_TOP_N = 8
 CLIP_BEFORE_MIN = 40            # minutes saved before a trend is flagged (covers the 15-min warm-up)
 CLIP_AFTER_MIN = 60             # minutes saved after it, so the rise, peak and fade are all in the clip
 CLIP_CHECK_EVERY_MIN = 10       # how often the worker looks for finished clips to save
+
+# --- Embeddings, merging and explainer (milestone 4) ---
+VOYAGE_MODEL = "voyage-3.5-lite"
+VOYAGE_DIM = 1024
+LOCAL_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+LOCAL_DIM = 384
+VOYAGE_MAX_CALLS_PER_MIN = 3    # free tier without a card on file
+POSTS_PER_TREND = 30            # recent posts embedded for each flagged term
+MERGE_SHARE = 0.5               # merge if more than this share of posts point at one live trend
+SAMPLE_POSTS = 15               # varied posts sent to the explainer
+GROQ_MAX_CALLS_PER_MIN = 20
+NSFW_LABELS = {"porn", "sexual", "nudity", "graphic-media", "gore", "nsfl"}
+# a new post counts as "same topic" if its score (cosine mapped to 0..1) against a trend's centre is at least this.
+# Measured on real posts: 'christmas tree' vs 'christmas' 81% of posts pass; 'trump' 7%, 'bucket' 20% (voyage).
+MERGE_MIN_SCORE = {"voyage": 0.80, "local": 0.70}

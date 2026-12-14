@@ -63,11 +63,14 @@ def live():
         return
 
     stale = (datetime.now(timezone.utc) - status["updated_at"].replace(tzinfo=timezone.utc)).total_seconds() > 150
-    spikes = list(db().spikes.find({}, {"_id": 0}).sort("minute", -1).limit(12))
+    live_trends = list(db().trends.find({"status": {"$ne": "resolved"}}).sort("last_flag", -1).limit(30))
+    shown = [t for t in live_trends if not t.get("hidden") and t.get("title")]
+    pending = [t for t in live_trends if "explained_at" not in t]
+    n_hidden = sum(1 for t in live_trends if t.get("hidden"))
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Posts per second", status["posts_per_sec"])
     c2.metric("Uptime", ago(status["started_at"]))
-    c3.metric("Live trends", len(spikes))
+    c3.metric("Live trends", len(shown))
     c4.metric("Status", "Offline" if stale else ("Warming up" if status["warming_up"] else "Live"))
 
     if stale:
@@ -78,18 +81,25 @@ def live():
                     text=f"Warming up: learning what normal looks like ({status['warmup_left_min']} min left)")
 
     st.markdown("### Trends")
-    if not spikes:
+    if pending:
+        st.caption(f"Explaining {len(pending)} new trend(s)…")
+    if not shown:
         st.caption("No trends yet. A word becomes a trend when far more people use it than usual, "
                    "two minutes in a row.")
     else:
-        hist = history([s["term"] for s in spikes], 90)
+        all_terms = sorted({term for t in shown for term in t["terms"]})
+        hist = history(all_terms, 90)
         cols = st.columns(3)
-        for i, s in enumerate(spikes):
+        for i, t in enumerate(shown):
+            series = sum(hist[term].set_index("minute")["count"] for term in t["terms"]).reset_index()
             with cols[i % 3].container(border=True):
-                st.markdown(f'<p class="term">{s["term"]}</p>'
-                            f'<p class="sub">flagged {ago(s["minute"])} ago · {s["count"]}/min '
-                            f'vs usual {s["baseline"]}</p>', unsafe_allow_html=True)
-                st.altair_chart(sparkline(hist[s["term"]], "#ff8a5c"), use_container_width=True)
+                st.markdown(f'<p class="term">{t["title"]}</p>'
+                            f'<p class="sub">{t["category"]} · since {t["created_at"]:%H:%M} · '
+                            f'{", ".join(t["terms"][:4])}</p>', unsafe_allow_html=True)
+                st.write(t["one_line"])
+                st.altair_chart(sparkline(series, "#ff8a5c"), use_container_width=True)
+    if n_hidden:
+        st.caption(f"{n_hidden} trend(s) hidden as not suitable for the demo.")
 
     st.markdown("### Rising right now")
     st.caption("Words furthest above their usual level in the last minute. Not trends yet, just ones to watch.")
