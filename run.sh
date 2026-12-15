@@ -3,6 +3,7 @@
 #   ./run.sh                                  live from the Bluesky firehose
 #   ./run.sh --replay data/clips/clip_X.jsonl replay a saved file (skips to the spike, 30x through its rise and fade, then 180x)
 #   ./run.sh --replay FILE --speed 20         ...or any speed
+#   ./run.sh --record-only                    live, but no AI requests (save posts, spot spikes; e.g. overnight)
 # Stop with Ctrl+C (stops both).
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -13,6 +14,7 @@ while [ $# -gt 0 ]; do
     --replay) REPLAY="$2"; shift 2 ;;
     --speed)  SPEED="$2"; shift 2 ;;
     --port)   PORT="$2"; shift 2 ;;
+    --record-only) export PEAK_RECORD_ONLY=1; shift ;;
     *) echo "Unknown option: $1"; exit 1 ;;
   esac
 done
@@ -42,7 +44,7 @@ if [ -n "$REPLAY" ]; then
   export PEAK_DASH_DB="$(.venv/bin/python -c 'import config; print(config.MONGODB_DB + "_replay")')"
   export PEAK_REFRESH_S=3   # replays move fast, so refresh the page more often
 else
-  echo "Going live on the Bluesky firehose"
+  echo "Going live on the Bluesky firehose${PEAK_RECORD_ONLY:+ (record-only: no AI requests)}"
   .venv/bin/python -u worker.py > logs/worker.log 2>&1 &
   unset PEAK_DASH_DB
 fi

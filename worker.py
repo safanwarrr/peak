@@ -103,6 +103,7 @@ async def run(args):
             "minute": minute, "posts_per_sec": round(n_posts / 60, 1), "warming_up": detector.warming_up,
             "warmup_left_min": max(0, config.WARMUP_MINUTES - detector.minutes),
             "flagged": sorted(detector.flagged), "replay": bool(args.replay), "baselines": len(detector.lam),
+            "record_only": config.RECORD_ONLY,
             "rising": [{"term": t, "count": x, "baseline": round(l, 1), "z": round(z, 1)} for z, t, x, l in top],
         }
         # write in the background so reading the firehose never pauses
@@ -143,12 +144,28 @@ class Placed:
 def start_agents(db, placed, may_skip):
     """Embedding, merging and the explainer are slow network calls, so they run in their own
     thread, one flag at a time (so two flags in the same minute can merge correctly)."""
+    q = queue.Queue()
+    if config.RECORD_ONLY:
+        # no AI: spikes are still detected and saved (and graded later by backtest.py), not explained
+        def skip():
+            while True:
+                flag, _, minute = q.get()
+                print(f"[agents] record-only: not explaining '{flag['term']}'")
+                placed.done(minute)
+                q.task_done()
+        threading.Thread(target=skip, daemon=True).start()
+        fq = queue.Queue()
+        def drain():
+            while True:
+                fq.get()
+                fq.task_done()
+        threading.Thread(target=drain, daemon=True).start()
+        return q, fq
     from embed import Embedder
     from explainer import Explainer
     main = get_db()   # caches live in the main database so every replay can reuse them
     emb, explainer = Embedder(cache=main.emb_cache), Explainer(cache=main.llm_cache)
     store.setup_vectors(db, emb)
-    q = queue.Queue()
 
     def loop():
         while True:

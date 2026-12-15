@@ -244,7 +244,7 @@ def run(paths, save=True, db_name=None):
             if tr["fizzled"]:
                 line += "  [FALSE ALARM]"
         print(line)
-    if save:
+    if save and not config.RECORD_ONLY:
         add_titles(trends)
     s = summarise(trends, hours)
     print(f"[backtest] {json.dumps({k: v for k, v in s.items() if k != 'called_it'}, default=str)}  ({time.time() - t:.0f}s)")

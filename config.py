@@ -15,6 +15,9 @@ JETSTREAM_URLS = [
     "?collections=app.bsky.feed.post&kinds=commit",
 ]
 LANG = "en"
+# record-only mode (./run.sh --record-only): save posts and spot spikes, but make no AI or embedding
+# requests at all, e.g. overnight, so Groq's daily allowances are full for the demo
+RECORD_ONLY = os.getenv("PEAK_RECORD_ONLY") == "1"
 
 # --- Counting (milestone 2) ---
 MIN_COUNT_TO_STORE = 3          # only store terms seen >= this many times in a minute
