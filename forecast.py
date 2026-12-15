@@ -175,7 +175,9 @@ def grade(rows, start, actual):
             "model_err": model, "naive_err": naive, "covered": covered,
             "median_model_err": float(np.median(model)) if model else None,
             "median_naive_err": float(np.median(naive)) if naive else None,
-            "coverage": float(np.mean(covered)) if covered else None}
+            "coverage": float(np.mean(covered)) if covered else None,
+            # each forecast's own details, so a good call can be shown later with its timestamps
+            "calls": [{k: tz(f[k]) for k in ("made_at", "t0_at", "t0_lo_at", "t0_hi_at")} for f in rows]}
 
 
 def _ai_sentence(db, explainer, trend_id, title, now, fit_, st):

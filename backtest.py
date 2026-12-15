@@ -91,10 +91,13 @@ def scan(paths):
         open_ = [tr for tr in trends if tr["outcome"] is None]
         for f in flags:
             home = next((tr for tr in open_ if joins(f["term"], tr, counter.recent)), None)
+            sample = [{"text": p["text"], "labels": p.get("labels", [])}
+                      for _, p, ts in reversed(counter.recent) if f["term"] in ts][:config.SAMPLE_POSTS]
             if home:
                 home["terms"].append((f["term"], minute))
+                home["posts"] = (home["posts"] + sample)[:config.SAMPLE_POSTS * 2]
             else:
-                tr = {"id": len(trends), "flag": minute, "terms": [(f["term"], minute)], "outcome": None}
+                tr = {"id": len(trends), "flag": minute, "terms": [(f["term"], minute)], "outcome": None, "posts": sample}
                 trends.append(tr)
                 open_.append(tr)
         for tr in open_:
@@ -107,7 +110,7 @@ def scan(paths):
             peak_i = forecast.resolved_peak(x, max(0, PRE - 5))
             if peak_i is not None:
                 tr.update(outcome="resolved", peak=start + peak_i, resolved=minute,
-                          extra=float(np.clip(x, 0, None).sum()))
+                          extra=float(np.clip(x, 0, None).sum()), series=raw.tolist())
     close_open("still open")
     # keep only the counts the trends need, so step 2's workers get small inputs
     need = {t for tr in trends for t, _ in tr["terms"]}
@@ -128,6 +131,39 @@ def forecast_trend(tr, store):
             at = lambda t: utc(start) + timedelta(minutes=t)
             rows.append({"made_at": utc(now), "t0_at": at(fc["t0"]), "t0_lo_at": at(fc["t0_lo"]), "t0_hi_at": at(fc["t0_hi"])})
     return tr["id"], forecast.grade(rows, utc(start), utc(tr["peak"]))
+
+
+GOOD_CALL_ERR = 3      # "called it": the forecast landed within 3 min of the real peak...
+GOOD_CALL_LEAD = 5     # ...and was made at least 5 min before it
+
+
+def best_call(trend):
+    """This trend's earliest forecast that was right (within GOOD_CALL_ERR, range caught it), or None."""
+    sc = trend.get("score") or {}
+    actual = sc.get("actual_peak")
+    good = []
+    for c in sc.get("calls", []):
+        lead = (actual - c["made_at"]).total_seconds() / 60
+        err = abs((c["t0_at"] - actual).total_seconds()) / 60
+        if err <= GOOD_CALL_ERR and lead >= GOOD_CALL_LEAD and c["t0_lo_at"] <= actual <= c["t0_hi_at"]:
+            good.append({**c, "actual": actual, "lead": lead, "err": err})
+    return max(good, key=lambda g: g["lead"]) if good else None
+
+
+def add_titles(trends):
+    """Give graded trends an AI title with the same explainer and cache as live (only these few)."""
+    from explainer import Explainer
+    from db import get_db
+    from trends import is_nsfw
+    ex = Explainer(cache=get_db().llm_cache)
+    for tr in trends:
+        if not (tr.get("score") and tr["score"]["n_forecasts"]):
+            continue
+        posts = tr.get("posts") or []
+        info = ex.explain([w for w, _ in tr["terms"]], posts[:config.SAMPLE_POSTS])
+        nsfw = posts and sum(map(is_nsfw, posts)) / len(posts) > 0.3
+        tr.update(title=info.get("title"), one_line=info.get("one_line"),
+                  hidden=bool(nsfw or not info.get("safe_for_demo")))
 
 
 def summarise(trends, hours):
@@ -161,7 +197,22 @@ def summarise(trends, hours):
         "median_naive_err": float(np.median(naive)) if naive else None,
         "coverage": float(np.mean(cover)) if cover else None,
         "p_value": p,
+        "good_calls": sum(best_call(t) is not None for t in graded),
+        "called_it": called_it(graded),
     }
+
+
+def called_it(graded):
+    """The most impressive fair example for the page: among trends safe to show, the right call
+    made furthest ahead of the real peak."""
+    best = None
+    for t in graded:
+        c = best_call(t)
+        if c and not t.get("hidden") and (best is None or c["lead"] > best["lead"]):
+            best = {**c, "title": t.get("title") or " + ".join(w for w, _ in t["terms"]),
+                    "one_line": t.get("one_line"), "terms": [w for w, _ in t["terms"]],
+                    "start": utc(t["flag"] - PRE), "series": t["series"], "flag_at": utc(t["flag"])}
+    return best
 
 
 def run(paths, save=True):
@@ -187,14 +238,20 @@ def run(paths, save=True):
             if tr["fizzled"]:
                 line += "  [FALSE ALARM]"
         print(line)
+    if save:
+        add_titles(trends)
     s = summarise(trends, hours)
-    print(f"[backtest] {json.dumps(s)}  ({time.time() - t:.0f}s)")
+    print(f"[backtest] {json.dumps({k: v for k, v in s.items() if k != 'called_it'})}  ({time.time() - t:.0f}s)")
+    c = s["called_it"]
+    if c:
+        print(f"[backtest] called it: {c['title']!r}, at {c['made_at']:%H:%M} said {c['t0_at']:%H:%M}, real peak {c['actual']:%H:%M} ({c['lead']:.0f} min ahead, {c['err']:.1f} min off)")
     if save:
         from db import get_db
         db = get_db()
         docs = [{"_id": f"backtest-{tr['flag']}-{tr['terms'][0][0]}", "terms": [w for w, _ in tr["terms"]],
                  "flagged_at": utc(tr["flag"]), "outcome": tr["outcome"], "fizzled": tr["fizzled"],
                  "peak_at": utc(tr["peak"]) if "peak" in tr else None, "extra_posts": tr.get("extra"),
+                 "title": tr.get("title"), "hidden": tr.get("hidden", False), "series": tr.get("series"),
                  **({"score": tr["score"]} if tr.get("score") else {})} for tr in trends]
         db.scoreboard_trends.delete_many({})
         if docs:

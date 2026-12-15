@@ -97,6 +97,11 @@ header[data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stDecor
 .board { grid-template-columns: 2fr 1fr 1fr 1fr; }
 .wlt { font-size: 15px; color: var(--muted); margin-top: var(--s3) !important; }
 .wlt b { color: var(--text); }
+.called { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: var(--s5); }
+.called .claim { font-size: 22px; font-weight: 600; line-height: 1.35; }
+.called .claim b { color: var(--blue, #4fb3ff); }
+.called .claim em { font-style: normal; color: var(--orange, #ff9466); }
+.called .chart2 { width: 100%; height: 150px; display: block; margin: var(--s4) 0 var(--s3); }
 .rows { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
 .rrow { display:grid; grid-template-columns: 1fr 120px 200px; gap: var(--s4); align-items: center;
         padding: var(--s2) var(--s4); border-top: 1px solid var(--line); font-size: 15px; }
@@ -268,6 +273,50 @@ def report_html():
             f'<p class="small">trends, {len(covered)} forecasts</p></div></div>')
 
 
+def called_svg(c):
+    """The trend's posts per minute (orange), when Peak made the call (grey), what it said
+    (blue line and 90% range) and the real peak (white dot)."""
+    W, H, pad = 800, 150, 4
+    x = np.asarray(c["series"], dtype=float)
+    x = np.convolve(x, np.ones(3) / 3, mode="same")   # the 3-minute average Peak is graded on
+    start = utc(c["start"])
+    span = max(len(x) - 1, 1)
+    X = lambda dt: pad + (W - 2 * pad) * ((utc(dt) - start).total_seconds() / 60) / span
+    ymax = max(x.max(), 5) * 1.12
+    Y = lambda v: H - pad - (H - 2 * pad) * v / ymax
+    xs, ys = [pad + (W - 2 * pad) * i / span for i in range(len(x))], [Y(v) for v in x]
+    lo, hi = max(X(c["t0_lo_at"]), pad), min(X(c["t0_hi_at"]), W - pad)
+    made, said, real = X(c["made_at"]), X(c["t0_at"]), X(c["actual"])
+    peak_y = Y(x[min(int(round((utc(c["actual"]) - start).total_seconds() / 60)), len(x) - 1)])
+    parts = [f'<rect x="{lo:.1f}" y="{pad}" width="{max(hi - lo, 0):.1f}" height="{H - 2 * pad}" fill="{BLUE}" opacity=".12"/>',
+             f'<path d="{_path(xs, ys)} L{xs[-1]:.1f},{H - pad} L{xs[0]:.1f},{H - pad} Z" fill="{ORANGE}" opacity=".18"/>',
+             f'<path d="{_path(xs, ys)}" fill="none" stroke="{ORANGE}" stroke-width="2" stroke-linejoin="round"/>',
+             f'<line x1="{made:.1f}" x2="{made:.1f}" y1="{pad}" y2="{H - pad}" stroke="{GREY}" stroke-width="2" stroke-dasharray="3 3"/>',
+             f'<line x1="{said:.1f}" x2="{said:.1f}" y1="{pad}" y2="{H - pad}" stroke="{BLUE}" stroke-width="2"/>',
+             f'<circle cx="{real:.1f}" cy="{peak_y:.1f}" r="5" fill="#f3f5f8"/>']
+    return svg_img(f'<svg width="{W}" height="{H}" viewBox="0 0 {W} {H}" preserveAspectRatio="none">{"".join(parts)}</svg>', "chart2")
+
+
+def called_html():
+    """Peak's best fair call on real posts: the right forecast made furthest ahead of the peak."""
+    s = db().client[config.MONGODB_DB].scoreboard.find_one({"_id": "backtest"})
+    c = (s or {}).get("called_it")
+    if not c:
+        return ('<div class="empty">No called peak yet. When Peak forecasts a real peak within 3 minutes, '
+                'at least 5 minutes before it happens, the best one shows up here with its timestamps.</div>')
+    return (f'<div class="called"><p class="claim">At <b>{hm(c["made_at"])}</b>, Peak said '
+            f'"{clean(c["title"])}" would peak around <b>{hm(c["t0_at"])}</b>. It peaked at <em>{hm(c["actual"])}</em>.</p>'
+            f'<p class="why">{clean(c.get("one_line") or "")}</p>'
+            f'<div class="key"><span><i style="background:{ORANGE}"></i>posts per minute (3-minute average)</span>'
+            f'<span><i style="background:{GREY}"></i>when Peak made the call</span>'
+            f'<span><i style="background:{BLUE}"></i>what it predicted, with 90% range</span>'
+            f'<span><i style="background:#f3f5f8;height:8px;width:8px;border-radius:50%"></i>real peak</span></div>'
+            f'{called_svg(c)}'
+            f'<p class="small">Called {c["lead"]:.0f} min ahead, {c["err"]:.1f} min off, using only posts up to {hm(c["made_at"])}. '
+            f'{s["good_calls"]} of {s["graded"]} graded trends had a call this good (within 3 min of the peak, at least 5 min ahead). '
+            f'Times are London time.</p></div>')
+
+
 def scoreboard_html():
     """The backtest's results: every saved hour of real posts, replayed through the same
     detector and forecaster. Always read from the main database (real posts only)."""
@@ -375,6 +424,9 @@ def render():
 
     h.append('<div class="sec"><h2>Report card</h2><span>Peak grades its own forecasts</span></div>')
     h.append(report_html())
+
+    h.append('<div class="sec"><h2>Called it</h2><span>Peak\'s best forecast on real posts, made before the peak</span></div>')
+    h.append(called_html())
 
     h.append('<div class="sec"><h2>Scoreboard</h2><span>every saved hour of real posts, replayed and graded the same way</span></div>')
     h.append(scoreboard_html())
