@@ -28,9 +28,10 @@ async def replay(path, speed):
     plan = scan(path) if speed > 0 else {}
     flag_us, peak_us = plan.get("first_flag_us"), plan.get("peak_us")
     if flag_us:
-        slow_from = flag_us - config.FASTFORWARD_LEAD_MIN * 60_000_000
+        # normal speed from a minute before the word first shows in "Rising right now", so the build-up is seen
+        slow_from = (plan.get("rising_us") or flag_us) - config.FASTFORWARD_LEAD_MIN * 60_000_000
         turbo_from = max(peak_us or 0, flag_us) + config.REPLAY_AFTER_PEAK_MIN * 60_000_000
-        print(f"[replay] top speed to the first spike ('{plan['term']}'), {speed:g}x through its rise and "
+        print(f"[replay] top speed to just before '{plan['term']}' starts rising, {speed:g}x through its rise and "
               f"fade, then {config.REPLAY_TURBO_SPEED:g}x for the rest of the file")
     prev, n = None, 0
     with open(path) as f:

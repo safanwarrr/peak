@@ -73,7 +73,8 @@ TREND_MAX_AGE_H = 6             # give up on trends that never resolve
 MIN_RANGE_HALF_MIN = 22
 
 # replay: race through the quiet part, then slow to normal replay speed this many minutes before the first spike
-FASTFORWARD_LEAD_MIN = 0
+FASTFORWARD_LEAD_MIN = 1   # minutes of normal speed before the trend's word first shows in Rising
+RISING_LEAD_MAX_MIN = 15   # look this far back before the flag for that first appearance
 REPLAY_AFTER_PEAK_MIN = 18  # keep normal replay speed until this long after the busiest minute, so the fade
                            # plays at the same speed as the rise (it's graded ~10-16 min after the peak)
 REPLAY_TURBO_SPEED = 180   # then race through the rest of the file
