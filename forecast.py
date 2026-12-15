@@ -227,7 +227,7 @@ def run_all(db, now, explainer=None):
 
         global rng
         # the same trend at the same minute always gets the same random draws, so replays repeat exactly
-        rng = np.random.default_rng(zlib.crc32(f"{trend.get('first_term')}|{now:%Y%m%d%H%M}".encode()))
+        rng = np.random.default_rng(zlib.crc32(f"{trend['created_at']:%Y%m%d%H%M}|{now:%Y%m%d%H%M}".encode()))
         fc = fit(x, now_i)
         st = status(now_i, fc, x)
         update = {"status_label": st, "baseline_per_min": base, "fit_start": start,

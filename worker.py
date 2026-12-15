@@ -21,8 +21,8 @@ import trends
 async def replay(path, speed):
     """Feed posts from a saved jsonl file, keeping their original spacing divided by `speed`
     (speed 0 = as fast as possible). Demo pacing when the file has a spike in it:
-    top speed through the quiet part, `speed` from the spike until just after the word's
-    busiest minute (the part worth watching), then REPLAY_TURBO_SPEED until it's graded.
+    top speed through the quiet part, `speed` from the spike through its rise and fade (one speed,
+    so the fade looks as long as it really was next to the rise), then REPLAY_TURBO_SPEED.
     The pacing looks ahead in the file; the forecaster never does."""
     from fastforward import scan
     plan = scan(path) if speed > 0 else {}
@@ -30,8 +30,8 @@ async def replay(path, speed):
     if flag_us:
         slow_from = flag_us - config.FASTFORWARD_LEAD_MIN * 60_000_000
         turbo_from = max(peak_us or 0, flag_us) + config.REPLAY_AFTER_PEAK_MIN * 60_000_000
-        print(f"[replay] top speed to the first spike ('{plan['term']}'), {speed:g}x until just after "
-              f"its peak, then {config.REPLAY_TURBO_SPEED:g}x until it's graded")
+        print(f"[replay] top speed to the first spike ('{plan['term']}'), {speed:g}x through its rise and "
+              f"fade, then {config.REPLAY_TURBO_SPEED:g}x for the rest of the file")
     prev, n = None, 0
     with open(path) as f:
         for line in f:
@@ -228,5 +228,5 @@ def _write_batch(db, batch):
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--replay", help="feed from a saved data/raw_*.jsonl instead of the live firehose")
-    p.add_argument("--speed", type=float, default=20, help="replay speed multiplier (0 = max)")
+    p.add_argument("--speed", type=float, default=30, help="replay speed multiplier (0 = max)")
     asyncio.run(run(p.parse_args()))

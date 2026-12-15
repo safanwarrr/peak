@@ -47,5 +47,7 @@ class SpikeDetector:
             else:
                 self.lam[term] = new
         self.minutes += 1
+        # strongest first, then alphabetical: the same order every run (Python's set order changes per run)
+        new_flags.sort(key=lambda f: (-f["z"], f["term"]))
         scored.sort(reverse=True)
         return new_flags, scored[:config.RISING_TOP_N]

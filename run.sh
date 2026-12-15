@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Start Peak: the worker in the background and the dashboard in front.
 #   ./run.sh                                  live from the Bluesky firehose
-#   ./run.sh --replay data/clips/clip_X.jsonl replay a saved file (skips to the spike, 20x while it rises, then 180x)
+#   ./run.sh --replay data/clips/clip_X.jsonl replay a saved file (skips to the spike, 30x through its rise and fade, then 180x)
 #   ./run.sh --replay FILE --speed 20         ...or any speed
 # Stop with Ctrl+C (stops both).
 set -euo pipefail
 cd "$(dirname "$0")"
 
-REPLAY=""; SPEED=20; PORT="${PORT:-8501}"
+REPLAY=""; SPEED=30; PORT="${PORT:-8501}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --replay) REPLAY="$2"; shift 2 ;;
