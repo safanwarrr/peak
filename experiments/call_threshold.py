@@ -49,6 +49,13 @@ def make_trend(seed):
     return base, x
 
 
+def true_peak(seed):
+    """Minute index (in make_trend's series) where the simulated curve really peaks."""
+    g = np.random.default_rng(seed)
+    g.uniform(3, 25); g.uniform(20, 160)
+    return PRE + 30 + g.uniform(8, 45)
+
+
 def flag_minute(base, x):
     """Live rule: count >= 15 and z >= 6 two minutes in a row (baseline = the known normal level)."""
     streak = 0

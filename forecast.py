@@ -82,11 +82,14 @@ def fit(x, t_now):
         Ks.append(pb[0])
     if len(peaks) < config.BOOTSTRAP_N // 2:
         return None
-    point = float(np.median(peaks))
+    # never forecast a peak in the past: an unresolved trend whose top seems behind us is "peaking now".
+    # A noisy busy minute often made the simulations say the peak had passed. On 294 simulated trends
+    # this cut the average miss from 6.36 to 5.52 min (naive 6.39); see experiments/bench.py.
+    point = max(float(np.median(peaks)), float(t_now))
     half = config.MIN_RANGE_HALF_MIN
     return {
         "K": float(K), "r": float(r), "t0": point, "t0_curve": float(t0),
-        "t0_lo": float(min(np.percentile(peaks, 5), point - half)),
+        "t0_lo": float(max(min(np.percentile(peaks, 5), point - half), t_now)),
         "t0_hi": float(max(np.percentile(peaks, 95), point + half)),
         "K_lo": float(min(np.percentile(Ks, 5), K)), "K_hi": float(max(np.percentile(Ks, 95), K)),
         "so_far": so_far, "confident": confident,
