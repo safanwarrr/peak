@@ -59,6 +59,8 @@ MERGE_MIN_SCORE = {"voyage": 0.80, "local": 0.70}
 
 # --- Forecasting and self-scoring (milestone 5) ---
 FIT_PRE_MINUTES = 30            # history before the flag used for the baseline and the fit
+# normal level = this percentile of those minutes (50 = median); experiments can override it
+BASELINE_PERCENTILE = float(os.getenv("PEAK_BASELINE_PCT", "50"))
 FIT_MIN_MINUTES = 8             # need at least this many minutes of data to fit
 FIT_MIN_TOTAL = 30              # ...and at least this many extra posts above normal
 FIT_MAX_AHEAD_MIN = 240         # peak can't be predicted further ahead than this

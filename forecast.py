@@ -112,9 +112,9 @@ def series(db, trend, now):
 
 
 def baseline(x):
-    """Normal level before the trend: median of the pre-flag minutes."""
+    """Normal level before the trend: a low percentile of the pre-flag minutes (see config)."""
     pre = x[:config.FIT_PRE_MINUTES]
-    return float(np.median(pre)) if len(pre) else 0.0
+    return float(np.percentile(pre, config.BASELINE_PERCENTILE)) if len(pre) else 0.0
 
 
 def resolved_peak(x, start_index):

@@ -95,6 +95,10 @@ if __name__ == "__main__":
     gaps = np.array([r["gap"] for r in graded])
     print(f"{n} simulated trends, {len(res)} flagged, {len(graded)} with forecasts before the peak "
           f"(flag-to-peak gap median {np.median(gaps):.0f} min, range {gaps.min()}-{gaps.max()})")
+    model = [abs(t0 - r["peak"]) for r in graded for _, t0 in r["calls"]]
+    naive = [r["peak"] - now for r in graded for now, _ in r["calls"]]
+    print(f"normal level = {config.BASELINE_PERCENTILE:g}th percentile; median peak-time error "
+          f"{np.median(model):.1f} min vs naive {np.median(naive):.1f} min over {len(model)} forecasts")
     print(f"{'rule':>6} {'Peak passes':>12} {'dumb passes':>12}")
     for p in THRESHOLDS:
         peak_ok = dumb_ok = 0
