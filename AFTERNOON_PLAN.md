@@ -30,3 +30,11 @@ Time-series collection, TTL, Atlas Vector Search, LLM cache, backtest scoreboard
 - Replays store counts of 5 or more (live: 3 or more); default replay speed 30x.
 - The backtest groups words by shared posts, live groups them with AI embeddings.
 - Both TEST clips contain fake injected posts: never present them as real.
+
+## Status at 16:15 (before leaving for the venue)
+- Done: AI-ran-out fix, AI back on, backfill.py (downloaded 23 h of real posts).
+- Real demo clip: data/clips/real_thearchers_20261214.jsonl (real #thearchers, 19:06 on 14 Dec).
+- Simulated Called-it clip: data/clips/SIMULATED_northern_lights.jsonl (page shows a SIMULATED banner;
+  at 17:06 Peak says 17:21, real peak 17:21). Always say out loud it is simulated.
+- Honest finding: in 23 h of real posts every spike peaked the minute it was flagged, so no real forecast was gradable.
+- Next at the venue: restart ./run.sh (15 min warm-up), then Milestone 7 (checklist + 60 s script).
