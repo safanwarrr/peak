@@ -387,7 +387,8 @@ def render():
     shown.sort(key=lambda t: t.get("status") == "resolved")  # live trends first
     n_live = sum(t.get("status") != "resolved" for t in shown)
     n_pending = sum("explained_at" not in t for t in recent)
-    n_hidden = sum(1 for t in recent if t.get("hidden"))
+    n_wait = sum(1 for t in recent if t.get("hidden_reason") == "AI unavailable")
+    n_hidden = sum(1 for t in recent if t.get("hidden")) - n_wait
     words = short(status["baselines"]) if status.get("baselines") else "0"
 
     h = [CSS, '<div class="pk">']
@@ -413,6 +414,7 @@ def render():
                  'switched off to save the free AI allowance. Spikes are graded on the Scoreboard.</div>')
     extra = f", explaining {n_pending} new" if n_pending else ""
     extra += f", {n_hidden} hidden as unsuitable" if n_hidden else ""
+    extra += f", {n_wait} waiting for the AI (free allowance used up)" if n_wait else ""
     h.append(f'<div class="sec"><h2>Trends</h2><span>words used far more than usual, two minutes in a row{extra}</span></div>')
     if shown:
         h.append(f'<div class="key"><span><i style="background:{ORANGE}"></i>posts per minute</span>'

@@ -169,7 +169,14 @@ def start_agents(db, placed, may_skip):
 
     def loop():
         while True:
-            flag, recent, minute = q.get()
+            try:
+                flag, recent, minute = q.get(timeout=300)
+            except queue.Empty:   # quiet for 5 min: retry trends the AI couldn't explain earlier
+                try:
+                    trends.retry_unexplained(db, emb, explainer)
+                except Exception as e:
+                    print(f"[agents] retry failed: {e!r}")
+                continue
             settled = []
             def on_placed():
                 if not settled:

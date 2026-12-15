@@ -89,6 +89,9 @@ class Explainer:
         sample = "\n".join(f"{i + 1}. {p['text'][:280].replace(chr(10), ' ')}" for i, p in enumerate(posts))
         out = self._ask([{"role": "system", "content": SYSTEM},
                          {"role": "user", "content": f"Spiking words: {', '.join(terms)}\n\nPosts:\n{sample}"}])
+        if out is None:   # no model answered (free allowance used up, or network): try again later
+            return {"title": None, "one_line": None, "category": "other", "safe_for_demo": False,
+                    "error": "AI unavailable"}
         result = self._validate(out)
         self.cache[key] = result
         if self.store is not None and not result.get("error"):

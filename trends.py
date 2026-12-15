@@ -141,20 +141,30 @@ def handle_flag(db, emb, explainer, flag, recent, minute, on_placed=None):
     if docs:
         db.trend_posts.insert_many(docs)
 
-    trend = db.trends.find_one({"_id": tid})
-    sample = varied_sample(db, emb, tid, config.SAMPLE_POSTS)
-    info = explainer.explain(trend["terms"], sample or posts[:config.SAMPLE_POSTS])
-    hidden_reason = ("NSFW labels on posts" if nsfw_share > 0.3
-                     else None if info["safe_for_demo"] else (info.get("error") or "LLM marked unsafe"))
-    db.trends.update_one({"_id": tid}, {"$set": {
-        **{k: info[k] for k in ("title", "one_line", "category", "safe_for_demo")},
-        "hidden": hidden_reason is not None, "hidden_reason": hidden_reason,
-        "explained_at": datetime.now(timezone.utc),
-        "sample": [s["text"][:200] for s in sample[:5]]}})
-    print(f"[trends] {trend['terms']} -> {info.get('title')!r}: {info.get('one_line')!r}"
-          + (f"  [HIDDEN: {hidden_reason}]" if hidden_reason else ""))
+    explain_trend(db, emb, explainer, tid, nsfw_share, posts)
     if docs:
         # card is up; now wait until Atlas can search these posts, so the next flag
         # (often in the same minute) can merge with this trend
         wait_until_searchable(db, emb, tid, docs[0][emb.field])
     return tid
+
+
+def explain_trend(db, emb, explainer, tid, nsfw_share, posts=()):
+    trend = db.trends.find_one({"_id": tid})
+    sample = varied_sample(db, emb, tid, config.SAMPLE_POSTS)
+    info = explainer.explain(trend["terms"], sample or list(posts)[:config.SAMPLE_POSTS])
+    hidden_reason = ("NSFW labels on posts" if nsfw_share > 0.3
+                     else None if info["safe_for_demo"] else (info.get("error") or "LLM marked unsafe"))
+    db.trends.update_one({"_id": tid}, {"$set": {
+        **{k: info[k] for k in ("title", "one_line", "category", "safe_for_demo")},
+        "hidden": hidden_reason is not None, "hidden_reason": hidden_reason, "nsfw_share": nsfw_share,
+        "explained_at": datetime.now(timezone.utc),
+        "sample": [s["text"][:200] for s in sample[:5]]}})
+    print(f"[trends] {trend['terms']} -> {info.get('title')!r}: {info.get('one_line')!r}"
+          + (f"  [HIDDEN: {hidden_reason}]" if hidden_reason else ""))
+
+
+def retry_unexplained(db, emb, explainer):
+    """Trends hidden only because no AI model answered get another go (open trends only)."""
+    for t in db.trends.find({"hidden_reason": "AI unavailable", "status": {"$ne": "resolved"}}, {"_id": 1, "nsfw_share": 1}):
+        explain_trend(db, emb, explainer, t["_id"], t.get("nsfw_share", 0))
