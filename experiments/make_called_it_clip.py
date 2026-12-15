@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 import numpy as np
 
 SRC = "data/clips/TEST_injected_northern_lights.jsonl"
-OUT = "data/clips/TEST_called_it.jsonl"
+OUT = os.getenv("CLIP_OUT", "data/clips/TEST_called_it.jsonl")
 
 
 def main(peak="17:20", height=90.0, steep=0.12, fade=0.35, seed=1):

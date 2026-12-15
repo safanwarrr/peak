@@ -409,6 +409,9 @@ def render():
                  f'<span class="mono">{status["warmup_left_min"]} min left</span></div>'
                  f'<div class="track"><div style="width:{100 * done:.0f}%"></div></div></div>')
 
+    if any(w in (status.get("replay_file") or "") for w in ("SIMULATED", "TEST")):
+        h.append('<div class="note" style="border:1px solid #e5a50a;color:#e5a50a">SIMULATED: a made-up trend added to '
+                 'real Bluesky posts, to show forecasting. Not a real event.</div>')
     if status.get("record_only"):
         h.append('<div class="note">Record-only mode: saving posts and spotting spikes, with AI explanations '
                  'switched off to save the free AI allowance. Spikes are graded on the Scoreboard.</div>')

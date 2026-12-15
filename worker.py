@@ -2,6 +2,7 @@
 import argparse
 import asyncio
 import json
+import os
 import queue
 import threading
 import time
@@ -102,7 +103,7 @@ async def run(args):
             "updated_at": datetime.now(timezone.utc), "started_at": datetime.fromtimestamp(started, timezone.utc),
             "minute": minute, "posts_per_sec": round(n_posts / 60, 1), "warming_up": detector.warming_up,
             "warmup_left_min": max(0, config.WARMUP_MINUTES - detector.minutes),
-            "flagged": sorted(detector.flagged), "replay": bool(args.replay), "baselines": len(detector.lam),
+            "flagged": sorted(detector.flagged), "replay": bool(args.replay), "replay_file": os.path.basename(args.replay or ""), "baselines": len(detector.lam),
             "record_only": config.RECORD_ONLY,
             "rising": [{"term": t, "count": x, "baseline": round(l, 1), "z": round(z, 1)} for z, t, x, l in top],
         }
