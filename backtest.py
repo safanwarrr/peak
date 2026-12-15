@@ -134,19 +134,22 @@ def forecast_trend(tr, store):
     return tr["id"], forecast.grade(rows, utc(start), utc(tr["peak"]))
 
 
-GOOD_CALL_ERR = 1      # "called it": the forecast landed within 1 min of the real peak...
-GOOD_CALL_LEAD = 5     # ...and was made at least 5 min before it
+# "called it": made at least GOOD_CALL_LEAD min before the real peak, and missed it by at most
+# GOOD_CALL_SHARE of that warning time. 10% chosen by experiments/call_threshold.py: on 279
+# simulated trends Peak passed 20% vs 10% for a guesser told the typical gap (looser rules: ~1.2x).
+GOOD_CALL_SHARE = 0.10
+GOOD_CALL_LEAD = 5
 
 
 def best_call(trend):
-    """This trend's earliest forecast that was right (within GOOD_CALL_ERR, range caught it), or None."""
+    """This trend's earliest forecast that was right (see GOOD_CALL_SHARE, range caught it), or None."""
     sc = trend.get("score") or {}
     actual = sc.get("actual_peak")
     good = []
     for c in sc.get("calls", []):
         lead = (actual - c["made_at"]).total_seconds() / 60
         err = abs((c["t0_at"] - actual).total_seconds()) / 60
-        if err <= GOOD_CALL_ERR and lead >= GOOD_CALL_LEAD and c["t0_lo_at"] <= actual <= c["t0_hi_at"]:
+        if lead >= GOOD_CALL_LEAD and err <= GOOD_CALL_SHARE * lead and c["t0_lo_at"] <= actual <= c["t0_hi_at"]:
             good.append({**c, "actual": actual, "lead": lead, "err": err})
     return max(good, key=lambda g: g["lead"]) if good else None
 

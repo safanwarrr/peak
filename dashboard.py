@@ -301,7 +301,7 @@ def called_html(s):
     """Peak's best fair call on saved posts: the right forecast made furthest ahead of the peak."""
     c = (s or {}).get("called_it")
     if not c:
-        return ('<div class="empty">No called peak yet. When Peak forecasts a real peak to within 1 minute, '
+        return ('<div class="empty">No called peak yet. When Peak forecasts a real peak to within 10% of its warning time, '
                 'at least 5 minutes before it happens, the best one shows up here with its timestamps.</div>')
     return (f'<div class="called"><p class="claim">At <b>{hm(c["made_at"])}</b>, Peak said '
             f'"{clean(c["title"])}" would peak around <b>{hm(c["t0_at"])}</b>. It peaked at <em>{hm(c["actual"])}</em>. '
@@ -313,7 +313,7 @@ def called_html(s):
             f'<span><i style="background:#f3f5f8;height:8px;width:8px;border-radius:50%"></i>real peak</span></div>'
             f'{called_svg(c)}'
             f'<p class="small">Called {c["lead"]:.0f} min ahead, {c["err"]:.1f} min off, using only posts up to {hm(c["made_at"])}. '
-            f'{s["good_calls"]} of {s["graded"]} graded trends had a call this good (within 1 min of the peak, at least 5 min ahead). '
+            f'{s["good_calls"]} of {s["graded"]} graded trends had a call this good (at least 5 min ahead, off by at most 10% of the warning time). '
             f'Times are London time.</p></div>')
 
 
