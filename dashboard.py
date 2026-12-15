@@ -94,6 +94,9 @@ header[data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stDecor
 .big { font-size: 40px; font-weight: 600; line-height: 1; }
 .small { color: var(--dim); font-size: 13px; margin-top: var(--s2) !important; }
 
+.board { grid-template-columns: 2fr 1fr 1fr 1fr; }
+.wlt { font-size: 15px; color: var(--muted); margin-top: var(--s3) !important; }
+.wlt b { color: var(--text); }
 .rows { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
 .rrow { display:grid; grid-template-columns: 1fr 120px 200px; gap: var(--s4); align-items: center;
         padding: var(--s2) var(--s4); border-top: 1px solid var(--line); font-size: 15px; }
@@ -265,6 +268,41 @@ def report_html():
             f'<p class="small">trends, {len(covered)} forecasts</p></div></div>')
 
 
+def scoreboard_html():
+    """The backtest's results: every saved hour of real posts, replayed through the same
+    detector and forecaster. Always read from the main database (real posts only)."""
+    s = db().client[config.MONGODB_DB].scoreboard.find_one({"_id": "backtest"})
+    if not s:
+        return '<div class="empty">No backtest yet. Run <span class="mono">python backtest.py</span> to grade Peak on every saved hour of real posts.</div>'
+    hours = f'{s["hours"]:.1f} hours of real Bluesky posts'
+    fa = (f'{s["false_alarm_rate"]:.0%}' if s["false_alarm_rate"] is not None else "n/a")
+    fa_small = f'{s["fizzled"]} of {s["flagged"]} flagged spikes fizzled'
+    if not s["graded"]:
+        return (f'<div class="empty">Checked {hours}: {s["flagged"]} spikes flagged, none has finished with a forecast to grade yet. '
+                f'Leave Peak running live to collect more.</div>')
+    model, naive = s["median_model_err"], s["median_naive_err"]
+    top = max(model, naive, 1)
+    p = s.get("p_value")
+    if p is None:
+        sig = "too few trends for a significance test yet (needs 6)"
+    elif p < 0.05:
+        sig = f"<b>statistically significant</b> (p = {p:.3f})"
+    else:
+        sig = f"not statistically significant yet (p = {p:.2f})"
+    return (f'<div class="report board"><div><p class="k">Median error in peak time, all forecasts (lower is better)</p>'
+            f'<div class="cmp"><span>Peak</span><div class="bar"><div style="width:{100 * model / top:.0f}%;background:{BLUE}"></div></div>'
+            f'<span class="n mono">{model:.1f} min</span></div>'
+            f'<div class="cmp"><span style="color:var(--dim)">Naive guess</span><div class="bar"><div style="width:{100 * naive / top:.0f}%;background:#5c6370"></div></div>'
+            f'<span class="n mono" style="color:var(--dim)">{naive:.1f} min</span></div>'
+            f'<p class="wlt">Peak beat the naive guess on <b>{s["wins"]}</b> trends, tied <b>{s["ties"]}</b>, lost <b>{s["losses"]}</b>; {sig}.</p></div>'
+            f'<div><p class="k">90% range hit rate</p><p class="big mono">{s["coverage"]:.0%}</p>'
+            f'<p class="small">should be close to 90%</p></div>'
+            f'<div><p class="k">False alarms</p><p class="big mono">{fa}</p>'
+            f'<p class="small">{fa_small}</p></div>'
+            f'<div><p class="k">Graded</p><p class="big mono">{s["graded"]}</p>'
+            f'<p class="small">trends, {s["n_forecasts"]} forecasts, from {hours}</p></div></div>')
+
+
 @st.fragment(run_every=int(os.getenv("PEAK_REFRESH_S", "15")))
 def live():
     try:
@@ -337,6 +375,9 @@ def render():
 
     h.append('<div class="sec"><h2>Report card</h2><span>Peak grades its own forecasts</span></div>')
     h.append(report_html())
+
+    h.append('<div class="sec"><h2>Scoreboard</h2><span>every saved hour of real posts, replayed and graded the same way</span></div>')
+    h.append(scoreboard_html())
 
     h.append('<div class="sec"><h2>Rising right now</h2><span>above their usual level, not trends yet</span></div>')
     rising = status.get("rising", [])

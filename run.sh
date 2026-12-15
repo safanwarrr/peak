@@ -48,10 +48,12 @@ else
 fi
 WORKER=$!
 DASH=""
+BT=""
 cleanup() {
   trap - INT TERM EXIT
   echo; echo "Stopping Peak..."
-  kill $WORKER $DASH 2>/dev/null || true
+  [ -n "$BT" ] && pkill -P $BT 2>/dev/null
+  kill $WORKER $DASH $BT 2>/dev/null || true
   wait 2>/dev/null || true
   exit 0
 }
@@ -60,6 +62,11 @@ trap cleanup INT TERM EXIT
 echo "Worker running (log: logs/worker.log). Dashboard: http://localhost:$PORT"
 .venv/bin/streamlit run dashboard.py --server.port "$PORT" --server.headless true &
 DASH=$!
+if [ -z "$REPLAY" ]; then
+  # live: regrade Peak on every saved hour of real posts now and every 30 minutes (the Scoreboard)
+  ( while true; do .venv/bin/python backtest.py >> logs/backtest.log 2>&1; sleep 1800; done ) &
+  BT=$!
+fi
 # if either one stops, stop the other too
 while kill -0 $WORKER 2>/dev/null && kill -0 $DASH 2>/dev/null; do sleep 2; done
 if [ -n "$REPLAY" ] && kill -0 $DASH 2>/dev/null; then

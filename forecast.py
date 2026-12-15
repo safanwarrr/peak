@@ -160,6 +160,12 @@ def score(db, trend, start, peak_i):
     'the peak is right now' guess made at the same moment."""
     actual = start + timedelta(minutes=peak_i)
     rows = list(db.forecasts.find({"trend_id": trend["_id"], "confident": True, "made_at": {"$lt": actual}}))
+    return grade(rows, start, actual)
+
+
+def grade(rows, start, actual):
+    """The grading maths, shared by live trends and the backtest. rows: confident forecasts
+    made before the real peak, each with made_at, t0_at, t0_lo_at, t0_hi_at."""
     mins = lambda a, b: abs((a - b).total_seconds()) / 60
     tz = lambda d: d if d.tzinfo else d.replace(tzinfo=start.tzinfo)
     model = [mins(tz(f["t0_at"]), actual) for f in rows]
