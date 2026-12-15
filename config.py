@@ -75,5 +75,5 @@ MIN_RANGE_HALF_MIN = 22
 # replay: race through the quiet part, then slow to normal replay speed this many minutes before the first spike
 FASTFORWARD_LEAD_MIN = 0
 REPLAY_AFTER_PEAK_MIN = 2  # keep normal replay speed until this long after the word's busiest minute
-REPLAY_TURBO_SPEED = 180   # then this fast until the trend peaks and gets graded
+REPLAY_TURBO_SPEED = 60    # then this fast through the fade until it gets graded (slow enough to watch it fade)
 REPLAY_MIN_COUNT_TO_STORE = 5   # replays save fewer rare words so the free cluster keeps up
