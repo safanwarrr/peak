@@ -59,7 +59,15 @@ async def run(args):
         store.reset_replay(db)
     store.setup(db, expire=not args.replay)
     counter, detector = MinuteCounter(), SpikeDetector()
-    flag_q, forecast_q = start_agents(db)
+    placed = Placed()
+    may_skip = lambda minute: True
+    if args.replay and args.speed > 0:
+        from fastforward import scan
+        plan = scan(args.replay)
+        if plan.get("first_flag_us"):
+            turbo_us = max(plan.get("peak_us") or 0, plan["first_flag_us"]) + config.REPLAY_AFTER_PEAK_MIN * 60_000_000
+            may_skip = lambda minute: minute.timestamp() * 1e6 >= turbo_us
+    flag_q, forecast_q = start_agents(db, placed, may_skip)
     write_q = start_writer(db, forecast_q)
     raw = None if args.replay else RawLog()
     source = replay(args.replay, args.speed) if args.replay else jetstream.stream()
@@ -86,6 +94,7 @@ async def run(args):
         print("         top z: " + ", ".join(f"{t}={x} (base {l:.1f}, z {z:.1f})" for z, t, x, l in top[:3]))
         for f in flags:
             print(f"  >>> SPIKE: '{f['term']}' {f['count']}/min vs baseline {f['baseline']} (z={f['z']})")
+            placed.add(minute)
             flag_q.put((f, list(counter.recent), minute))  # handled one at a time in the agent thread
 
         status = {
@@ -108,7 +117,29 @@ async def run(args):
     print("[worker] replay finished")
 
 
-def start_agents(db):
+class Placed:
+    """Tracks flags still waiting to be merged or turned into a trend, by minute, so the
+    forecaster never forecasts a minute before its trends' words are settled."""
+    def __init__(self):
+        self.pending, self.cv = {}, threading.Condition()
+
+    def add(self, minute):
+        with self.cv:
+            self.pending[minute] = self.pending.get(minute, 0) + 1
+
+    def done(self, minute):
+        with self.cv:
+            self.pending[minute] -= 1
+            if not self.pending[minute]:
+                del self.pending[minute]
+            self.cv.notify_all()
+
+    def wait(self, minute):
+        with self.cv:
+            self.cv.wait_for(lambda: not any(m <= minute for m in self.pending))
+
+
+def start_agents(db, placed, may_skip):
     """Embedding, merging and the explainer are slow network calls, so they run in their own
     thread, one flag at a time (so two flags in the same minute can merge correctly)."""
     from embed import Embedder
@@ -121,10 +152,17 @@ def start_agents(db):
     def loop():
         while True:
             flag, recent, minute = q.get()
+            settled = []
+            def on_placed():
+                if not settled:
+                    settled.append(1)
+                    placed.done(minute)
             try:
-                retry(trends.handle_flag, db, emb, explainer, flag, recent, minute, what=f"handling '{flag['term']}'")
+                retry(trends.handle_flag, db, emb, explainer, flag, recent, minute, on_placed,
+                      what=f"handling '{flag['term']}'")
             except Exception as e:
                 print(f"[agents] failed on '{flag['term']}': {e!r}")
+            on_placed()   # also when skipped or failed, so the forecaster never waits forever
             q.task_done()
 
     threading.Thread(target=loop, daemon=True).start()
@@ -134,10 +172,12 @@ def start_agents(db):
     def forecast_loop():
         while True:
             minute, taken = fq.get(), 1
-            # if we've fallen behind (fast replays), jump to the newest minute: each forecast is
-            # made "as of" its minute, so skipping only means fewer forecasts, never peeking ahead
-            while not fq.empty():
+            # if we've fallen behind, jump to the newest minute: each forecast is made "as of" its
+            # minute, so skipping only means fewer forecasts, never peeking ahead. Replays only skip
+            # after the peak (those forecasts aren't graded), so their grade is the same every run.
+            while not fq.empty() and may_skip(minute):
                 minute, taken = fq.get(), taken + 1
+            placed.wait(minute)
             try:
                 retry(forecast.run_all, db, minute, explainer, what=f"forecasting {minute:%H:%M}")
             except Exception as e:

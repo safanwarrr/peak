@@ -2,6 +2,7 @@
 predicts when it will peak and how big it gets, with a 90% range from bootstrap refits."""
 from datetime import timedelta
 import threading
+import zlib
 import numpy as np
 from scipy.optimize import curve_fit
 import config
@@ -98,7 +99,10 @@ def series(db, trend, now):
     start = trend["created_at"] - timedelta(minutes=config.FIT_PRE_MINUTES)
     n = int((now - start).total_seconds() // 60) + 1
     x = np.zeros(max(n, 0))
-    for d in db.term_counts.find({"term": {"$in": trend["terms"]}, "minute": {"$gte": start, "$lte": now}},
+    # only words that had joined the trend by `now`, so a forecast never uses a later merge
+    tz = lambda d: d if d.tzinfo else d.replace(tzinfo=now.tzinfo)
+    terms = [e["term"] for e in trend.get("term_log", []) if tz(e["minute"]) <= now] or trend["terms"]
+    for d in db.term_counts.find({"term": {"$in": terms}, "minute": {"$gte": start, "$lte": now}},
                                  {"minute": 1, "count": 1}):
         m = d["minute"] if d["minute"].tzinfo else d["minute"].replace(tzinfo=start.tzinfo)
         i = int((m - start).total_seconds() // 60)
@@ -197,7 +201,8 @@ def _ai_sentence(db, explainer, trend_id, title, now, fit_, st):
 def run_all(db, now, explainer=None):
     """Called once per minute (with the latest finished minute): forecast, label and,
     when finished, resolve and score every live trend."""
-    for trend in db.trends.find({"status": {"$nin": ["resolved", "expired"]}}):
+    # only trends already found by `now` (a replay's forecaster can be working on an older minute)
+    for trend in db.trends.find({"status": {"$nin": ["resolved", "expired"]}, "created_at": {"$lte": now}}):
         start, raw = series(db, trend, now)
         if len(raw) == 0:
             continue
@@ -220,6 +225,9 @@ def run_all(db, now, explainer=None):
                   f"{sc['n_forecasts']} forecasts, median error {sc['median_model_err']} min vs naive {sc['median_naive_err']} min")
             continue
 
+        global rng
+        # the same trend at the same minute always gets the same random draws, so replays repeat exactly
+        rng = np.random.default_rng(zlib.crc32(f"{trend.get('first_term')}|{now:%Y%m%d%H%M}".encode()))
         fc = fit(x, now_i)
         st = status(now_i, fc, x)
         update = {"status_label": st, "baseline_per_min": base, "fit_start": start,

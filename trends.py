@@ -110,7 +110,7 @@ def varied_sample(db, emb, trend_id, k):
     return [cands[i] for i in picked]
 
 
-def handle_flag(db, emb, explainer, flag, recent, minute):
+def handle_flag(db, emb, explainer, flag, recent, minute, on_placed=None):
     term = flag["term"]
     posts = posts_for(term, recent)
     if len(posts) < 5:
@@ -122,14 +122,17 @@ def handle_flag(db, emb, explainer, flag, recent, minute):
     match, share = find_match(db, emb, vectors, posts)
 
     if match:
-        db.trends.update_one({"_id": match}, {"$addToSet": {"terms": term}, "$set": {"last_flag": minute}})
+        db.trends.update_one({"_id": match}, {"$addToSet": {"terms": term}, "$set": {"last_flag": minute},
+                                              "$push": {"term_log": {"term": term, "minute": minute}}})
         tid = match
         print(f"[trends] '{term}' MERGED into existing trend ({share:.0%} of its posts matched)")
     else:
         tid = db.trends.insert_one({
             "terms": [term], "first_term": term, "created_at": minute, "last_flag": minute,
-            "status": "live", "flag": flag}).inserted_id
+            "status": "live", "flag": flag, "term_log": [{"term": term, "minute": minute}]}).inserted_id
         print(f"[trends] '{term}' is a NEW trend (best overlap {share:.0%})")
+    if on_placed:
+        on_placed()   # the forecaster may now forecast this minute: the trend's words are settled
 
     have = {d["uri"] for d in db.trend_posts.find({"trend_id": tid}, {"uri": 1})}
     docs = [{"trend_id": tid, "term": term, "uri": p["uri"], "did": p["did"], "text": p["text"],
