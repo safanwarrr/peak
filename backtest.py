@@ -134,7 +134,7 @@ def forecast_trend(tr, store):
     return tr["id"], forecast.grade(rows, utc(start), utc(tr["peak"]))
 
 
-GOOD_CALL_ERR = 3      # "called it": the forecast landed within 3 min of the real peak...
+GOOD_CALL_ERR = 1      # "called it": the forecast landed within 1 min of the real peak...
 GOOD_CALL_LEAD = 5     # ...and was made at least 5 min before it
 
 
