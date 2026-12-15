@@ -32,8 +32,10 @@ SPIKE_STREAK = 2                # ...for this many minutes in a row
 BASELINE_PRUNE = 0.02           # forget terms whose baseline drops below this
 
 # --- LLM agents (milestone 4) ---
-GROQ_MODEL = "openai/gpt-oss-120b"        # llama-3.3-70b-versatile is no longer on Groq
-GROQ_FALLBACK_MODEL = "openai/gpt-oss-20b"
+# Groq's free tier allows each model only 100 requests a day (checked Dec 2026), so work is spread
+# over several, tried in order; a model that says its daily limit is used up is skipped until it resets.
+GROQ_EXPLAIN_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]   # titles: best first
+GROQ_FORECAST_MODELS = ["openai/gpt-oss-20b", "qwen/qwen3.8-27b", "openai/gpt-oss-120b"]  # short sentences: spare the 120b
 RISING_MIN_COUNT = 5            # words shown in the dashboard's "rising" list need at least this per minute
 RISING_TOP_N = 8
 

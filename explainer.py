@@ -23,6 +23,16 @@ SYSTEM = (
 )
 
 
+def _retry_after(msg):
+    """Seconds from Groq's 'Please try again in 14m24s' (default 10 min if it doesn't say)."""
+    import re
+    m = re.search(r"try again in ((\d+)h)?((\d+)m(?!s))?(([\d.]+)(ms|s))?", msg)
+    if not m or not any(m.groups()):
+        return 600
+    sec = float(m.group(6) or 0) / (1000 if m.group(7) == "ms" else 1)
+    return int(m.group(2) or 0) * 3600 + int(m.group(4) or 0) * 60 + sec
+
+
 class Explainer:
     def __init__(self, cache=None):
         from groq import Groq
@@ -30,6 +40,7 @@ class Explainer:
         self.cache = {}
         self.store = cache   # optional MongoDB collection: explanations survive restarts and replays
         self._calls, self._lock = [], threading.Lock()
+        self.spent = {}      # model -> time its daily allowance comes back
 
     def _wait_for_slot(self):
         with self._lock:
@@ -39,21 +50,31 @@ class Explainer:
                 time.sleep(60 - (now - self._calls[0]) + 0.5)
             self._calls.append(time.time())
 
-    def _ask(self, messages):
-        delay = 2
-        for attempt in range(6):
-            model = config.GROQ_MODEL if attempt < 4 else config.GROQ_FALLBACK_MODEL
-            try:
-                self._wait_for_slot()
-                r = self.client.chat.completions.create(
-                    model=model, messages=messages, temperature=0.2,
-                    response_format={"type": "json_object"}, reasoning_effort="low")
-                return json.loads(r.choices[0].message.content)
-            except Exception as e:
-                status = getattr(e, "status_code", None)
-                print(f"[explainer] attempt {attempt + 1} failed ({status or type(e).__name__}); retrying in {delay}s")
-                time.sleep(delay)
-                delay = min(delay * 2, 60)
+    def _ask(self, messages, models=None):
+        """Try each model in order. A model out of daily requests is skipped (until it resets) at
+        once instead of retried; other errors (busy minute, network) get a few quick retries."""
+        for model in models or config.GROQ_EXPLAIN_MODELS:
+            if self.spent.get(model, 0) > time.time():
+                continue
+            delay = 2
+            for attempt in range(3):
+                try:
+                    self._wait_for_slot()
+                    extra = {"reasoning_effort": "low"} if model.startswith("openai/gpt-oss") else {}
+                    r = self.client.chat.completions.create(
+                        model=model, messages=messages, temperature=0.2,
+                        response_format={"type": "json_object"}, **extra)
+                    print(f"[explainer] asked {model}")   # one of its ~100 free requests a day
+                    return json.loads(r.choices[0].message.content)
+                except Exception as e:
+                    msg = str(e)
+                    if getattr(e, "status_code", None) == 429 and ("per day" in msg or "(RPD)" in msg or "(TPD)" in msg):
+                        self.spent[model] = time.time() + _retry_after(msg)
+                        print(f"[explainer] {model} is out of free requests for today; trying the next model")
+                        break
+                    print(f"[explainer] {model} attempt {attempt + 1} failed ({getattr(e, 'status_code', None) or type(e).__name__}); retrying in {delay}s")
+                    time.sleep(delay)
+                    delay *= 2
         return None
 
     def explain(self, terms, posts):
@@ -98,9 +119,21 @@ def _forecast_sentence(self, title, now, fit, status):
     facts = (f"Trend: {title}\nNow: {now:%H:%M}\nStatus: {status} (the predicted peak is {tense})\n"
              f"Predicted peak: {fit['t0_at']:%H:%M} (90% range {fit['t0_lo_at']:%H:%M}-{fit['t0_hi_at']:%H:%M})\n"
              f"Posts so far: {fit['so_far']:.0f}; posts still to come: {more:.0f}")
-    out = self._ask([{"role": "system", "content": FORECAST_SYSTEM}, {"role": "user", "content": facts}])
+    # saved by its exact numbers, so a replay (which repeats them exactly) never asks again. The title is
+    # left out of the key: when a merge renames the trend depends on network timing, not on the data.
+    import hashlib
+    key = "forecast|" + hashlib.sha1(facts.split("\n", 1)[1].encode()).hexdigest()
+    if self.store is not None:
+        hit = self.store.find_one({"_id": key})
+        if hit:
+            return hit["result"]
+    out = self._ask([{"role": "system", "content": FORECAST_SYSTEM}, {"role": "user", "content": facts}],
+                    config.GROQ_FORECAST_MODELS)
     s = out.get("sentence") if isinstance(out, dict) else None
-    return str(s)[:200] if s else None
+    s = str(s)[:200] if s else None
+    if s and self.store is not None:
+        self.store.replace_one({"_id": key}, {"result": s}, upsert=True)
+    return s
 
 
 Explainer.forecast_sentence = _forecast_sentence
