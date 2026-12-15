@@ -1,0 +1,5 @@
+pymongo[srv]>=4.8
+python-dotenv>=1.0
+numpy>=1.26
+scipy>=1.13
+streamlit>=1.38
