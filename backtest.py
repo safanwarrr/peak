@@ -9,7 +9,8 @@ maths as live. The forecaster never sees a minute past "now".
 One honest difference from live: live groups words into a trend with AI embeddings; here a
 flagged word joins a trend if most of its recent posts also contain one of the trend's words.
 
-Usage: python backtest.py [FILES...]   (default: every data/raw_*.jsonl)"""
+Usage: python backtest.py [--db NAME] [--no-save] [FILES...]   (default: every data/raw_*.jsonl)
+Replays use --db peak_replay to grade just the replayed file, kept apart from the real scoreboard."""
 import glob
 import json
 import os
@@ -199,6 +200,8 @@ def summarise(trends, hours):
         "p_value": p,
         "good_calls": sum(best_call(t) is not None for t in graded),
         "called_it": called_it(graded),
+        # replays hide the results until the replay itself has reached this minute (no spoilers)
+        "graded_until": utc(max(t["resolved"] for t in graded)) if graded else None,
     }
 
 
@@ -215,7 +218,7 @@ def called_it(graded):
     return best
 
 
-def run(paths, save=True):
+def run(paths, save=True, db_name=None):
     t = time.time()
     trends, store, hours = scan(paths)
     print(f"[backtest] step 1: {hours:.1f} hours of posts, {len(trends)} trends flagged in {time.time() - t:.0f}s")
@@ -241,13 +244,13 @@ def run(paths, save=True):
     if save:
         add_titles(trends)
     s = summarise(trends, hours)
-    print(f"[backtest] {json.dumps({k: v for k, v in s.items() if k != 'called_it'})}  ({time.time() - t:.0f}s)")
+    print(f"[backtest] {json.dumps({k: v for k, v in s.items() if k != 'called_it'}, default=str)}  ({time.time() - t:.0f}s)")
     c = s["called_it"]
     if c:
         print(f"[backtest] called it: {c['title']!r}, at {c['made_at']:%H:%M} said {c['t0_at']:%H:%M}, real peak {c['actual']:%H:%M} ({c['lead']:.0f} min ahead, {c['err']:.1f} min off)")
     if save:
         from db import get_db
-        db = get_db()
+        db = get_db(db_name)
         docs = [{"_id": f"backtest-{tr['flag']}-{tr['terms'][0][0]}", "terms": [w for w, _ in tr["terms"]],
                  "flagged_at": utc(tr["flag"]), "outcome": tr["outcome"], "fizzled": tr["fizzled"],
                  "peak_at": utc(tr["peak"]) if "peak" in tr else None, "extra_posts": tr.get("extra"),
@@ -258,11 +261,15 @@ def run(paths, save=True):
             db.scoreboard_trends.insert_many(docs)
         db.scoreboard.replace_one({"_id": "backtest"}, {"_id": "backtest", **s, "files": [os.path.basename(p) for p in paths],
                                    "updated_at": datetime.now(timezone.utc)}, upsert=True)
-        print("[backtest] saved to Atlas (scoreboard, scoreboard_trends)")
+        print(f"[backtest] saved to Atlas ({db.name}: scoreboard, scoreboard_trends)")
     return trends, s
 
 
 if __name__ == "__main__":
-    args = [a for a in sys.argv[1:] if a != "--no-save"]
-    files = args or sorted(glob.glob(os.path.join(config.DATA_DIR, "raw_*.jsonl")))
-    run(files, save="--no-save" not in sys.argv)
+    args, db_name = sys.argv[1:], None
+    if "--db" in args:
+        i = args.index("--db")
+        db_name = args[i + 1]
+        del args[i:i + 2]
+    files = [a for a in args if a != "--no-save"] or sorted(glob.glob(os.path.join(config.DATA_DIR, "raw_*.jsonl")))
+    run(files, save="--no-save" not in sys.argv, db_name=db_name)

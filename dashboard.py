@@ -297,9 +297,8 @@ def called_svg(c):
     return svg_img(f'<svg width="{W}" height="{H}" viewBox="0 0 {W} {H}" preserveAspectRatio="none">{"".join(parts)}</svg>', "chart2")
 
 
-def called_html():
-    """Peak's best fair call on real posts: the right forecast made furthest ahead of the peak."""
-    s = db().client[config.MONGODB_DB].scoreboard.find_one({"_id": "backtest"})
+def called_html(s):
+    """Peak's best fair call on saved posts: the right forecast made furthest ahead of the peak."""
     c = (s or {}).get("called_it")
     if not c:
         return ('<div class="empty">No called peak yet. When Peak forecasts a real peak within 3 minutes, '
@@ -317,13 +316,12 @@ def called_html():
             f'Times are London time.</p></div>')
 
 
-def scoreboard_html():
-    """The backtest's results: every saved hour of real posts, replayed through the same
-    detector and forecaster. Always read from the main database (real posts only)."""
-    s = db().client[config.MONGODB_DB].scoreboard.find_one({"_id": "backtest"})
+def scoreboard_html(s):
+    """The backtest's results: saved posts replayed through the same detector and forecaster.
+    Live: every saved hour of real posts. Replay: just the replayed file."""
     if not s:
         return '<div class="empty">No backtest yet. Run <span class="mono">python backtest.py</span> to grade Peak on every saved hour of real posts.</div>'
-    hours = f'{s["hours"]:.1f} hours of real Bluesky posts'
+    hours = f'{s["hours"]:.1f} hours of saved Bluesky posts'
     fa = (f'{s["false_alarm_rate"]:.0%}' if s["false_alarm_rate"] is not None else "n/a")
     fa_small = f'{s["fizzled"]} of {s["flagged"]} flagged spikes fizzled'
     if not s["graded"]:
@@ -425,11 +423,22 @@ def render():
     h.append('<div class="sec"><h2>Report card</h2><span>Peak grades its own forecasts</span></div>')
     h.append(report_html())
 
-    h.append('<div class="sec"><h2>Called it</h2><span>Peak\'s best forecast on real posts, made before the peak</span></div>')
-    h.append(called_html())
+    board = db().scoreboard.find_one({"_id": "backtest"})
+    if status.get("replay"):
+        what = "this replay's file, graded the same way"
+        until = board and board.get("graded_until")
+        if not until or now < utc(until):
+            # the file is graded in the background in seconds; don't show the answer before the replay gets there
+            board = "wait"
+    else:
+        what = "every saved hour of real posts, replayed and graded the same way"
+    wait = ('<div class="empty">Appears once this replay\'s trends have finished, so it never gives away '
+            'a peak before the replay reaches it.</div>')
+    h.append('<div class="sec"><h2>Called it</h2><span>Peak\'s best forecast, made before the peak</span></div>')
+    h.append(wait if board == "wait" else called_html(board))
 
-    h.append('<div class="sec"><h2>Scoreboard</h2><span>every saved hour of real posts, replayed and graded the same way</span></div>')
-    h.append(scoreboard_html())
+    h.append(f'<div class="sec"><h2>Scoreboard</h2><span>{what}</span></div>')
+    h.append(wait if board == "wait" else scoreboard_html(board))
 
     h.append('<div class="sec"><h2>Rising right now</h2><span>above their usual level, not trends yet</span></div>')
     rising = status.get("rising", [])

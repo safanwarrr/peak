@@ -38,7 +38,7 @@ fi
 mkdir -p logs
 if [ -n "$REPLAY" ]; then
   echo "Replaying $REPLAY at ${SPEED}x into the replay database"
-  .venv/bin/python -u worker.py --replay "$REPLAY" --speed "$SPEED" > logs/worker.log 2>&1 &
+  .venv/bin/python -u worker.py --replay "$REPLAY" --speed "$SPEED" > logs/replay.log 2>&1 &
   export PEAK_DASH_DB="$(.venv/bin/python -c 'import config; print(config.MONGODB_DB + "_replay")')"
   export PEAK_REFRESH_S=3   # replays move fast, so refresh the page more often
 else
@@ -59,10 +59,15 @@ cleanup() {
 }
 trap cleanup INT TERM EXIT
 
-echo "Worker running (log: logs/worker.log). Dashboard: http://localhost:$PORT"
+LOG=$([ -n "$REPLAY" ] && echo logs/replay.log || echo logs/worker.log)
+echo "Worker running (log: $LOG). Dashboard: http://localhost:$PORT"
 .venv/bin/streamlit run dashboard.py --server.port "$PORT" --server.headless true &
 DASH=$!
-if [ -z "$REPLAY" ]; then
+if [ -n "$REPLAY" ]; then
+  # replay: grade the replayed file in the background (the page keeps it hidden until the replay gets there)
+  ( sleep 5; .venv/bin/python backtest.py --db "$PEAK_DASH_DB" "$REPLAY" > logs/replay_backtest.log 2>&1 ) &
+  BT=$!
+else
   # live: regrade Peak on every saved hour of real posts now and every 30 minutes (the Scoreboard)
   ( while true; do .venv/bin/python backtest.py >> logs/backtest.log 2>&1; sleep 1800; done ) &
   BT=$!
@@ -74,5 +79,5 @@ if [ -n "$REPLAY" ] && kill -0 $DASH 2>/dev/null; then
   echo "Replay finished. The dashboard stays up; press Ctrl+C to stop."
   wait $DASH 2>/dev/null || true
 elif ! kill -0 $WORKER 2>/dev/null; then
-  echo "Worker stopped unexpectedly; see logs/worker.log"
+  echo "Worker stopped unexpectedly; see $LOG"
 fi
