@@ -14,6 +14,7 @@ Subscribers and feedback live in the main database, so people who joined also ge
 import json
 import threading
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -35,6 +36,8 @@ WELCOME = ("You're following Peak. 🔴\n\nWhen a story starts rising on Bluesky
            "/beat UK politics: only stories on your topics (add as many as you like; /beats to see them)\n"
            "/outlet yourpaper.co.uk: watch your own outlets in \"who's covered it yet\" (/outlets to see them)\n\n"
            "Every alert has buttons: tell Peak what's useful and what isn't, and it learns.\n/stop to stop.")
+THANKS = {"useful": "Thanks, Peak will send more like this", "notstory": "Thanks, Peak will learn from that",
+          "notbeat": "Thanks, your topic will adjust"}
 COMMANDS = [("sensitivity", "More alerts, or only the sure ones"), ("beat", "Follow a topic, e.g. /beat UK politics"),
             ("beats", "Your topics"), ("outlet", "Watch an outlet, e.g. /outlet bbcnewsnight.bsky.social"),
             ("outlets", "Your outlets"), ("help", "What Peak can do"), ("stop", "Stop alerts")]
@@ -49,7 +52,16 @@ def call(method, **params):
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             out = json.loads(r.read())
+            if not out.get("ok"):
+                print(f"[alerts] {method} refused by Telegram: {out.get('description')}")
             return out.get("result") if out.get("ok") else None
+    except urllib.error.HTTPError as e:
+        try:
+            why = json.loads(e.read()).get("description")
+        except Exception:
+            why = e.code
+        print(f"[alerts] {method} refused by Telegram: {why}")
+        return None
     except Exception as e:
         print(f"[alerts] {method} failed: {type(e).__name__}")
         return None
@@ -80,6 +92,8 @@ class Bot:
             updates = call("getUpdates", timeout=25, offset=offset, allowed_updates=["message", "callback_query"]) or []
             for u in updates:
                 offset = u["update_id"] + 1
+                if "callback_query" in u:
+                    print(f"[alerts] {datetime.now(LONDON):%H:%M:%S} got a button tap")
                 try:
                     if "callback_query" in u:
                         self.on_button(u["callback_query"])
@@ -165,6 +179,14 @@ class Bot:
     def on_button(self, cb):
         chat = cb["message"]["chat"]["id"]
         kind, _, arg = cb.get("data", "").partition(":")
+        got = time.time()
+        if kind in ("useful", "notstory", "notbeat"):
+            # answer first: Telegram only shows a reply that comes back within a few seconds
+            ok = call("answerCallbackQuery", callback_query_id=cb["id"], text=THANKS[kind])
+            print(f"[alerts] {datetime.now(LONDON):%H:%M:%S} button '{kind}' answered in {time.time() - got:.1f}s"
+                  + ("" if ok else " (Telegram refused the reply)"))
+            self.feedback(chat, self.subs.find_one({"_id": chat}) or {}, kind, arg)
+            return
         sub = self.subs.find_one({"_id": chat}) or {}
         reply = "Done"
         if kind == "sens":
@@ -181,8 +203,6 @@ class Bot:
                 self.subs.update_one({"_id": chat}, {"$set": {field: items}})
                 reply = f"Removed {gone.get('text') or gone.get('name')}"
                 call("editMessageText", chat_id=chat, message_id=cb["message"]["message_id"], text=f"✓ {reply}")
-        elif kind in ("useful", "notstory", "notbeat"):
-            reply = self.feedback(chat, sub, kind, arg)
         call("answerCallbackQuery", callback_query_id=cb["id"], text=reply)
 
     def find_trend(self, tid):
@@ -195,7 +215,7 @@ class Bot:
     def feedback(self, chat, sub, kind, tid):
         d, t = self.find_trend(tid)
         if not t:
-            return "That story has expired"
+            return
         names = {"useful": "useful", "notstory": "not_story", "notbeat": "not_beat"}
         self.main.feedback.update_one({"trend_id": t["_id"], "chat": chat},
                                       {"$set": {"kind": names[kind], "at": datetime.now(timezone.utc), "title": t.get("title"),
@@ -210,9 +230,6 @@ class Bot:
                 beats[i] = self.beats.feedback(beats[i], vec, kind == "useful")
                 self.subs.update_one({"_id": chat}, {"$set": {"beats": beats}})
         print(f"[alerts] feedback: {names[kind]} on '{t.get('title')}'")
-        return {"useful": "Thanks, Peak will send more like this",
-                "notstory": "Thanks, Peak will learn from that",
-                "notbeat": "Thanks, your topic will adjust"}[kind]
 
     # ---------- sending ----------
     def message(self, t, cov, sub, beat_text):

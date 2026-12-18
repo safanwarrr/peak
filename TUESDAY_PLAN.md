@@ -12,31 +12,16 @@ Rule: every feature must help the journalist do their job. No self-promotion fea
 - Momentum label (still growing / holding steady / slowing down / over) instead of the peak-time forecast.
 
 ## Build together (after the discussion)
-1. Surprise-score spotting: each word judged against its own usual ups and downs, false alarms capped
-   at 1 in 10 (Benjamini-Hochberg). Tested on 23 recorded hours: caught #thearchers a minute earlier and
-   real live-sport stories the fixed bar missed (experiments/surprise_test.py).
-   No settings fixed by us: learning speed, minimum accounts and minutes-in-a-row are learned from the
-   recorded data; the one human choice (how many false alarms are acceptable) goes to the journalist:
-   a sensitivity setting in the Telegram bot ("more alerts, some false" / "only the sure ones").
-   Same maths for the growing/slowing label: "still growing" only when the change is bigger than this
-   story's usual wobble, instead of the fixed ±15% over 5 minutes.
-   Journalists can add their own outlets to "Who's covered it yet" (e.g. their local paper or a rival),
-   on top of the 18 watched by default.
-2. Bot and spam filter, no AI needed: a story is junk if half its posts are near-copies, 3 accounts write
-   most of it, or it bursts at the same minute past the hour as earlier hours. Tested on the surprise
-   rule's 59 flags: removed 41, all genuine junk (weather bots, a copy-pasted shop advert, scheduled
-   forecasts); kept 18, about 14 real stories (experiments/junk_test.py). Runs before the AI, so the
-   AI's 100-a-day allowance goes on real stories. Doubles as the "possible coordinated campaign" warning.
-   Cut-offs not fixed: a mixture model finds the natural junk/real split in the three scores and keeps
-   re-learning it; a "Not a story" button on alerts and briefings collects journalists' verdicts, and once
-   there are enough, logistic regression learns how much each signal should count. Starts from the
-   tested cut-offs until then.
-3. First source: the earliest post that started the story, top of the briefing.
-4. Follow your beat: pick topics, only get alerts for matching stories (MongoDB Vector Search).
-   No fixed match cut-off: Rocchio relevance feedback. Each "Not my beat" tap, or opened briefing,
-   moves that journalist's topic towards stories they want and away from ones they don't.
-5. QR code so judges can join the bot on their phones during the demo.
-6. All weekend: Peak running live, recording, to catch real stories for the demo.
+1. All weekend: Peak running live, recording, to catch real stories for the demo.
+2. Switch to learned settings only when they prove better. Keep the hand-set new-word rate and streak
+   until there are ~50 feedback taps (at least 10 "Useful" and 10 "Not a story"), then use the learned
+   values only if they would have done better on those taps. Same check for the junk filter: it already
+   waits for 20 taps (5 of each), but must also beat the current filter on them before it takes over.
+3. Peak accounts: a login / signup page on the website (email and password). Each journalist's account
+   page has a QR code that opens the Telegram bot with a one-time code, linking their Telegram so Peak
+   Alerts messages them. The same page has a slider for sensitivity and boxes for their topics and
+   outlets; these settings move off Telegram (the bot just sends alerts and the feedback buttons).
+   The /join page then sends people to sign up instead of straight to the bot.
 
 Dropped after testing: the Hawkes-process forecast (in 23 recorded hours no real story was spotted
 before its peak, so there was nothing to forecast). Later, needs days of recordings: a slow-burn
