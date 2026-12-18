@@ -27,6 +27,10 @@ Rule: every feature must help the journalist do their job. No self-promotion fea
    rule's 59 flags: removed 41, all genuine junk (weather bots, a copy-pasted shop advert, scheduled
    forecasts); kept 18, about 14 real stories (experiments/junk_test.py). Runs before the AI, so the
    AI's 100-a-day allowance goes on real stories. Doubles as the "possible coordinated campaign" warning.
+   Cut-offs not fixed: a mixture model finds the natural junk/real split in the three scores and keeps
+   re-learning it; a "Not a story" button on alerts and briefings collects journalists' verdicts, and once
+   there are enough, logistic regression learns how much each signal should count. Starts from the
+   tested cut-offs until then.
 3. First source: the earliest post that started the story, top of the briefing.
 4. Follow your beat: pick topics, only get alerts for matching stories (MongoDB Vector Search).
 5. QR code so judges can join the bot on their phones during the demo.
