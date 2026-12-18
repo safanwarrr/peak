@@ -7,14 +7,24 @@ Rule: every feature must help the journalist do their job. No self-promotion fea
 
 ## Done
 - Next.js website on Vercel (peak-blush.vercel.app): Breaking now + per-story briefing with sources.
+- Telegram alerts (@peak_breaking_bot): a push with an "Open briefing" button when a story starts rising.
+- Who's covered it yet: watches 18 verified news outlets on Bluesky (BBC News has no official account).
+- Momentum label (still growing / holding steady / slowing down / over) instead of the peak-time forecast.
 
-## Build (in order)
-1. Fri: Telegram alerts (push when a story starts rising, links to its briefing) + QR code so
-   judges can join the bot on their own phones during the demo.
-2. Sat: Follow your beat: pick topics, only get alerts for matching stories (MongoDB Vector Search).
-3. Sat: First source: the earliest post that started the story, top of the briefing.
-4. Sun (if time): Bot campaign warning: many accounts posting near-identical text (Vector Search).
-5. All weekend: Peak running live to catch real stories for the demo.
+## Build together (after the discussion)
+1. Surprise-score spotting: each word judged against its own usual ups and downs, false alarms capped
+   at 1 in 10 (Benjamini-Hochberg). Tested on 23 recorded hours: caught #thearchers a minute earlier and
+   real live-sport stories the fixed bar missed (experiments/surprise_test.py).
+2. Bot and spam filter: drop weather bots (iembot, forecast discussions) and copy-paste runs.
+   Needed for 1, and it doubles as the "possible coordinated campaign" warning.
+3. First source: the earliest post that started the story, top of the briefing.
+4. Follow your beat: pick topics, only get alerts for matching stories (MongoDB Vector Search).
+5. QR code so judges can join the bot on their phones during the demo.
+6. All weekend: Peak running live, recording, to catch real stories for the demo.
+
+Dropped after testing: the Hawkes-process forecast (in 23 recorded hours no real story was spotted
+before its peak, so there was nothing to forecast). Later, needs days of recordings: a slow-burn
+detector for stories like "Avengers: Doomsday" that stay steady all day instead of jumping.
 
 ## Demo (Mon)
 - Open with a real, sourced figure about the journalist's problem.
