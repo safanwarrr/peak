@@ -36,8 +36,9 @@ WELCOME = ("You're following Peak. 🔴\n\nWhen a story starts rising on Bluesky
            "/beat UK politics: only stories on your topics (add as many as you like; /beats to see them)\n"
            "/outlet yourpaper.co.uk: watch your own outlets in \"who's covered it yet\" (/outlets to see them)\n\n"
            "Every alert has buttons: tell Peak what's useful and what isn't, and it learns.\n/stop to stop.")
-THANKS = {"useful": "Thanks, Peak will send more like this", "notstory": "Thanks, Peak will learn from that",
-          "notbeat": "Thanks, your topic will adjust"}
+THANKS = {"useful": "👍 Thanks! Peak will send you more stories like this.",
+          "notstory": "🚫 Thanks! Peak will learn to skip stories like this.",
+          "notbeat": "Thanks! Peak will adjust your topic."}
 COMMANDS = [("sensitivity", "More alerts, or only the sure ones"), ("beat", "Follow a topic, e.g. /beat UK politics"),
             ("beats", "Your topics"), ("outlet", "Watch an outlet, e.g. /outlet bbcnewsnight.bsky.social"),
             ("outlets", "Your outlets"), ("help", "What Peak can do"), ("stop", "Stop alerts")]
@@ -185,8 +186,9 @@ class Bot:
         kind, _, arg = cb.get("data", "").partition(":")
         got = time.time()
         if kind in ("useful", "notstory", "notbeat"):
-            # answer first: Telegram only shows a reply that comes back within a few seconds
-            ok = call("answerCallbackQuery", callback_query_id=cb["id"], text=THANKS[kind])
+            # stop the button's spinner at once, then thank them with a message, as a reply to that alert
+            call("answerCallbackQuery", callback_query_id=cb["id"])
+            ok = self.say(chat, THANKS[kind], reply_parameters={"message_id": cb["message"]["message_id"]})
             print(f"[alerts] {datetime.now(LONDON):%H:%M:%S} button '{kind}' answered in {time.time() - got:.1f}s"
                   + ("" if ok else " (Telegram refused the reply)"))
             self.feedback(chat, self.subs.find_one({"_id": chat}) or {}, kind, arg)
