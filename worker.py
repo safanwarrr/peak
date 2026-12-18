@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from db import get_db, retry
 from counter import MinuteCounter
 from detector import SpikeDetector
+import slow
 from rawlog import RawLog
 import clips
 import forecast
@@ -63,6 +64,8 @@ async def run(args):
         store.reset_replay(db)
     store.setup(db, expire=not args.replay)
     counter, detector = MinuteCounter(), SpikeDetector()
+    # slow-building stories (CUSUM + changepoint); a replay doesn't teach the hour-of-day profile
+    slow_det = slow.SlowDetector(profile_file=None if args.replay else slow.PROFILE_FILE)
     placed = Placed()
     may_skip = lambda minute: True
     if args.replay and args.speed > 0:
@@ -97,6 +100,9 @@ async def run(args):
         minute, counts, n_posts = closed
         lag = time.time() - post["time_us"] / 1e6
         flags, top = detector.update(counts)
+        slow_flags = slow_det.update(counts, n_posts, minute)
+        if not detector.warming_up:
+            flags += [f for f in slow_flags if f["term"] not in detector.flagged]
 
         print(f"[{minute:%H:%M}] {n_posts} posts ({n_posts/60:.1f}/s), {len(counts)} terms, "
               f"{len(detector.lam)} baselines, lag {lag:.1f}s"
@@ -104,7 +110,10 @@ async def run(args):
               + (f", WARMING UP ({config.WARMUP_MINUTES - detector.minutes} min left)" if detector.warming_up else ""))
         print("         top z: " + ", ".join(f"{t}={x} (base {l:.1f}, z {z:.1f})" for z, t, x, l in top[:3]))
         for f in flags:
-            print(f"  >>> SPIKE: '{f['term']}' {f['count']}/min vs baseline {f['baseline']} (z={f['z']})")
+            if f.get("kind") == "slow":
+                print(f"  >>> SLOW RISE: '{f['term']}' {f['count']} in 10 min vs usual {f['baseline']} (CUSUM {f['cusum']}, P(change) {f['p_change']})")
+            else:
+                print(f"  >>> SPIKE: '{f['term']}' {f['count']}/min vs baseline {f['baseline']} (z={f['z']})")
             placed.add(minute)
             flag_q.put((f, list(counter.recent), minute))  # handled one at a time in the agent thread
 
