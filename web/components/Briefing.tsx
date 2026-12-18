@@ -7,6 +7,9 @@ import { ago, compact, hm, minutesBetween, times, withReplay } from "@/lib/forma
 import TrendChart from "./TrendChart";
 import { CategoryTag, LiveBadge, Logo, StateChip, usePoll, useReplay } from "./ui";
 
+const OUTLET_COUNT = 18;
+const WATCHED = "Reuters, AP, the Guardian, Sky News, Channel 4 News, ITV News, The Times, The Independent, FT, The Telegraph, Politico Europe, The Economist, NYT, Washington Post, CNN, NPR, Bloomberg and Al Jazeera";
+
 type Data = { status: Status | null; trend: TrendDetail | null };
 
 function briefingText(t: TrendDetail, now: string) {
@@ -17,6 +20,9 @@ function briefingText(t: TrendDetail, now: string) {
     `Spotted by Peak at ${hm(t.since)} (London). Now ${t.perMin} posts/min, ${times(t.perMin, t.normal)} its normal level; ${t.total} posts so far.`,
     t.peakedAt ? `Peaked at ${hm(t.peakedAt)}.`
       : t.forecast ? `Expected to peak around ${hm(t.forecast.at)} (${hm(t.forecast.lo)}–${hm(t.forecast.hi)}).` : "",
+    t.coverage ? (t.coverage.length
+      ? `Already posted by: ${t.coverage.map((c) => `${c.outlet} (${hm(c.time)})`).join(", ")}.`
+      : `Not yet posted by any of the ${OUTLET_COUNT} news outlets Peak watches on Bluesky.`) : "",
     "",
     "Most-shared posts:",
     ...t.posts.slice(0, 3).map((p) => `- ${p.name}${p.handle ? ` (@${p.handle})` : ""}: "${p.text.replace(/\s+/g, " ").slice(0, 180)}" ${p.url}`),
@@ -90,6 +96,43 @@ export default function Briefing() {
                 {minutesBetween(status.now, t.forecast.at) > 0 && <>, about <span className="num">{minutesBetween(status.now, t.forecast.at)}</span> min from now</>}),
                 {" "}with roughly <span className="num">{compact(t.forecast.moreLo)}–{compact(t.forecast.moreHi)}</span> more posts to come.
               </div>
+            )}
+
+            {t.coverage && (
+              <section className="mt-8">
+                <h2 className="text-sm font-semibold uppercase tracking-[0.18em]">Who&apos;s covered it yet</h2>
+                {t.coverage.length === 0 ? (
+                  <div className="mt-3 rounded-2xl border-2 border-live/40 bg-live/5 px-5 py-4">
+                    <p className="text-lg font-semibold">No big outlet has posted this yet.</p>
+                    <p className="mt-1 text-sm text-muted">
+                      None of the {OUTLET_COUNT} news outlets Peak watches on Bluesky has mentioned it.
+                      {" "}Peak checks again every 30 seconds.
+                    </p>
+                  </div>
+                ) : (
+                  <ul className="mt-3 space-y-2">
+                    {t.coverage.map((c) => {
+                      const m = minutesBetween(t.since, c.time);
+                      return (
+                        <li key={c.url}>
+                          <a href={c.url} target="_blank" rel="noreferrer"
+                            className="flex items-start gap-4 rounded-2xl border border-line bg-card px-4 py-3 transition hover:border-ink/30">
+                            <div className="w-28 shrink-0">
+                              <p className="font-semibold leading-tight">{c.outlet}</p>
+                              <p className="num mt-0.5 text-xs text-muted">
+                                {hm(c.time)} · {m > 0 ? `${m} min after Peak` : m < 0 ? `${-m} min before Peak` : "same minute"}
+                              </p>
+                            </div>
+                            <p className="min-w-0 flex-1 text-[15px] leading-snug">{c.text.replace(/\s+/g, " ").slice(0, 160)}</p>
+                            <span className="text-xs text-muted">↗</span>
+                          </a>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                <p className="mt-2 text-xs text-faint">Watching: {WATCHED}. (BBC News has no official Bluesky account.) Matched by the story&apos;s words, so check the link.</p>
+              </section>
             )}
 
             <h2 className="mt-12 text-sm font-semibold uppercase tracking-[0.18em]">Most-shared posts</h2>

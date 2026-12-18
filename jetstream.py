@@ -4,6 +4,9 @@ import json
 import websockets
 import config
 
+# news outlets' accounts (filled in by worker.py): kept even without an 'en' tag, since outlets rarely set one
+KEEP_DIDS = set()
+
 
 def parse(raw: str):
     """Turn one raw Jetstream message into a post dict, or None if we don't want it."""
@@ -14,13 +17,16 @@ def parse(raw: str):
     if c.get("operation") != "create":
         return None
     rec = c.get("record", {})
-    if config.LANG not in (rec.get("langs") or []):
+    lang_ok = config.LANG in (rec.get("langs") or [])
+    if not lang_ok and msg.get("did") not in KEEP_DIDS:
         return None
     text = rec.get("text", "")
     if not text:
         return None
     labels = [v.get("val") for v in (rec.get("labels") or {}).get("values", [])]
-    return {
+    embed = rec.get("embed") or {}
+    link = (embed.get("external") or (embed.get("media") or {}).get("external") or {}).get("title", "")
+    post = {
         "uri": f"at://{msg['did']}/{c.get('collection')}/{c.get('rkey')}",
         "did": msg["did"],
         "text": text,
@@ -28,6 +34,11 @@ def parse(raw: str):
         "time_us": msg.get("time_us"),
         "labels": labels,
     }
+    if link:
+        post["link"] = link       # the headline of a shared article
+    if not lang_ok:
+        post["lang_ok"] = False   # an outlet post without a language tag: recorded, but not counted for trends
+    return post
 
 
 async def stream():

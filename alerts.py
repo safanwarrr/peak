@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import config
+import newsrooms
 from db import get_db
 
 API = "https://api.telegram.org/bot{token}/{method}"
@@ -63,12 +64,12 @@ def story_url(trend_id, replay):
     return f"{config.SITE_URL}/t/{trend_id}" + ("?replay=1" if replay else "")
 
 
-def message(t, now):
+def message(t, now, cov=()):
     since = t["created_at"].astimezone(LONDON).strftime("%H:%M")
     cat = (t.get("category") or "").upper()
     return (f"🔴 <b>RISING NOW</b>{' · ' + cat if cat else ''}\n\n"
             f"<b>{escape(t['title'])}</b>\n{escape(t.get('one_line') or '')}\n\n"
-            f"Spotted by Peak at {since}.")
+            f"Spotted by Peak at {since}. {newsrooms.summary_line(list(cov))}")
 
 
 def escape(s):
@@ -87,7 +88,7 @@ def announce(db, subs, replay):
             for t in db.trends.find(q).sort("created_at", 1):
                 # mark first, so a crash never sends the same story twice
                 db.trends.update_one({"_id": t["_id"]}, {"$set": {"alerted_at": datetime.now(timezone.utc)}})
-                text = message(t, now)
+                text = message(t, now, newsrooms.coverage(db, t))
                 button = {"inline_keyboard": [[{"text": "Open briefing →", "url": story_url(t["_id"], replay)}]]}
                 sent = 0
                 for s in subs.find({}, {"_id": 1}):

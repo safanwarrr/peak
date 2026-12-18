@@ -56,6 +56,10 @@ function summarise(t: Document, pts: Point[]): TrendSummary {
     normal: Math.round((t.baseline_per_min ?? t.flag?.baseline ?? 0) * 10) / 10,
     total: pts.filter((p) => new Date(p.t).getTime() >= created).reduce((a, p) => a + p.n, 0),
     forecast, series: pts,
+    coverage: Array.isArray(t.coverage)
+      ? t.coverage.map((c: { outlet: string; time: Date; text: string; url: string }) =>
+          ({ outlet: c.outlet, time: iso(c.time)!, text: c.text, url: c.url }))
+      : null,
   };
 }
 

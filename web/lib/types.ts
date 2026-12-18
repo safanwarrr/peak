@@ -18,7 +18,10 @@ export type TrendSummary = {
   total: number;            // posts since it was flagged
   forecast: Forecast | null;
   series: Point[];          // posts per minute, last 90 minutes
+  coverage: Coverage[] | null; // news outlets that have posted it (null: not checked yet)
 };
+
+export type Coverage = { outlet: string; time: string; text: string; url: string };
 
 export type Post = {
   text: string; url: string; time: string;

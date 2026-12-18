@@ -18,6 +18,7 @@ import jetstream
 import store
 import trends
 import alerts
+import newsrooms
 
 
 async def replay(path, speed):
@@ -72,6 +73,8 @@ async def run(args):
             may_skip = lambda minute: minute.timestamp() * 1e6 >= turbo_us
     flag_q, forecast_q = start_agents(db, placed, may_skip)
     write_q = start_writer(db, forecast_q)
+    outlets = newsrooms.start(db, expire=not args.replay)
+    jetstream.KEEP_DIDS.update(outlets.dids)
     if not config.RECORD_ONLY:
         alerts.start(db, bool(args.replay))
     raw = None if args.replay else RawLog()
@@ -83,6 +86,9 @@ async def run(args):
     async for _, post in source:
         if raw:
             raw.write(post)
+        outlets.see(post)
+        if post.get("lang_ok") is False:
+            continue
         closed = counter.add(post)
         if not closed:
             continue

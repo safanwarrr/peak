@@ -21,6 +21,11 @@ function Card({ t, now, replay, big = false, i }: { t: TrendSummary; now: string
       <div className="flex items-center gap-3">
         <StateChip state={t.state} />
         <CategoryTag category={t.category} />
+        {t.coverage && (t.coverage.length === 0
+          ? <span className="rounded-full bg-live/10 px-2.5 py-1 text-[11px] font-semibold text-live">No big outlet yet</span>
+          : <span className="rounded-full bg-line px-2.5 py-1 text-[11px] font-semibold text-muted">
+              {t.coverage[0].outlet} posted it{t.coverage.length > 1 ? ` +${t.coverage.length - 1}` : ""}
+            </span>)}
         <span className="num ml-auto text-xs text-muted">{ago(t.since, now)}</span>
       </div>
       <h3 className={`mt-4 font-bold leading-[1.05] tracking-[-0.03em] ${big ? "text-3xl md:text-[2.6rem]" : "text-xl"}`}>{t.title}</h3>
