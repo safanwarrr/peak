@@ -6,6 +6,9 @@ load_dotenv()
 
 MONGODB_URI = os.getenv("MONGODB_URI", "")
 MONGODB_DB = os.getenv("MONGODB_DB", "peak")
+# phone alerts (optional): a Telegram bot token from @BotFather, and the website the alerts link to
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
+SITE_URL = os.getenv("PEAK_SITE_URL", "https://peak-blush.vercel.app").rstrip("/")
 VOYAGE_API_KEY = os.getenv("VOYAGE_API_KEY", "")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 

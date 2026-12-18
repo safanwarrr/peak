@@ -17,6 +17,7 @@ import config
 import jetstream
 import store
 import trends
+import alerts
 
 
 async def replay(path, speed):
@@ -71,6 +72,8 @@ async def run(args):
             may_skip = lambda minute: minute.timestamp() * 1e6 >= turbo_us
     flag_q, forecast_q = start_agents(db, placed, may_skip)
     write_q = start_writer(db, forecast_q)
+    if not config.RECORD_ONLY:
+        alerts.start(db, bool(args.replay))
     raw = None if args.replay else RawLog()
     source = replay(args.replay, args.speed) if args.replay else jetstream.stream()
     started = time.time()
