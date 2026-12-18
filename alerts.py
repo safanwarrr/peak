@@ -48,7 +48,7 @@ def call(method, **params):
     url = API.format(token=config.TELEGRAM_BOT_TOKEN, method=method)
     data = json.dumps(params).encode()
     req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
-    timeout = params.get("timeout", 0) + 10
+    timeout = params.get("timeout", 0) + 5
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             out = json.loads(r.read())
@@ -89,7 +89,11 @@ class Bot:
         call("setMyCommands", commands=[{"command": c, "description": d} for c, d in COMMANDS])
         offset = None
         while True:
-            updates = call("getUpdates", timeout=25, offset=offset, allowed_updates=["message", "callback_query"]) or []
+            # short polls: a long-held request sometimes missed a tap until it ran out (taps arrived ~35 s late)
+            asked = time.time()
+            updates = call("getUpdates", timeout=5, offset=offset, allowed_updates=["message", "callback_query"]) or []
+            if updates:
+                print(f"[alerts] {datetime.now(LONDON):%H:%M:%S} {len(updates)} update(s) after a {time.time() - asked:.1f}s wait")
             for u in updates:
                 offset = u["update_id"] + 1
                 if "callback_query" in u:
