@@ -61,6 +61,7 @@ class SpikeDetector:
         self.streak = {}       # term -> (minutes in a row significant at the loosest level, strictest level seen)
         self.flagged = set()
         self.minutes = 0
+        self.on_the = {}       # term -> recent (hour, minute past the hour) it was significant: spots clock bots
 
     @property
     def warming_up(self):
@@ -75,7 +76,7 @@ class SpikeDetector:
         corr = 1 - (1 - self.alpha) ** max(self.minutes, 1)
         return self.lam.get(term, 0.0) / corr, self.var.get(term, 0.0) / corr
 
-    def update(self, counts):
+    def update(self, counts, minute=None):
         """Feed one finished minute. Returns (new_flags, top_by_z)."""
         a = self.alpha
         corr = 1 - (1 - a) ** max(self.minutes, 1)
@@ -117,6 +118,7 @@ class SpikeDetector:
         cx, cmu, cvar = list(cx), list(cmu), list(cvar)
 
         new_flags = []
+        level_of = {}
         if not self.warming_up and cand:
             order = np.argsort(p)
             ps = p[order]
@@ -142,5 +144,19 @@ class SpikeDetector:
                                       "p": float(p[i]), "level": best})
         self.minutes += 1
         new_flags.sort(key=lambda f: (f["p"], f["term"]))
-        scored.sort(reverse=True)
-        return new_flags, scored[:config.RISING_TOP_N]
+        # the "rising now" strip: only words that pass Benjamini-Hochberg this minute (at the loosest level, 25%),
+        # rarest first (lowest usual level = highest inverse document frequency), so it shows telling words, not
+        # common ones that are a little up. Empty when nothing is significantly up ("All quiet").
+        # Words that were also significant at this same minute past the hour in 2+ of the last 6 hours post on a
+        # schedule (clock bots, the junk filter's rule), so they're left out.
+        sig = set(level_of)
+        if minute is not None:
+            hour_no = int(minute.timestamp() // 3600)
+            for t in sig:
+                past = [h for h, m in self.on_the.get(t, []) if m == minute.minute and hour_no - 6 <= h < hour_no]
+                self.on_the.setdefault(t, []).append((hour_no, minute.minute))
+                self.on_the[t] = self.on_the[t][-50:]
+                if len(past) >= 2:
+                    sig = sig - {t}
+        rising = sorted((r for r in scored if r[1] in sig), key=lambda r: (r[3], -r[0]))
+        return new_flags, rising[:config.RISING_TOP_N]

@@ -48,7 +48,13 @@ function Card({ t, now, replay, big = false, i }: { t: TrendSummary; now: string
 }
 
 function Ticker({ status }: { status: Status }) {
-  if (!status.rising.length) return null;
+  if (status.mode === "Offline" || status.mode === "Warming up") return null;
+  if (!status.rising.length)
+    return (
+      <div className="border-y border-line bg-card/60 px-6 py-2.5 text-sm text-ink/60">
+        All quiet: no word is rising faster than usual right now.
+      </div>
+    );
   const items = [...status.rising, ...status.rising];
   return (
     <div className="overflow-hidden border-y border-line bg-card/60">

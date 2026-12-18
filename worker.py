@@ -99,7 +99,7 @@ async def run(args):
             raw.flush()
         minute, counts, n_posts = closed
         lag = time.time() - post["time_us"] / 1e6
-        flags, top = detector.update(counts)
+        flags, top = detector.update(counts, minute)
         slow_flags = slow_det.update(counts, n_posts, minute)
         if not detector.warming_up:
             flags += [f for f in slow_flags if f["term"] not in detector.flagged]
