@@ -162,7 +162,13 @@ Results: ✅ pass · ❌ fail · ⚠️ works but with a weakness · ⏭️ not 
 ### S. Failures
 | ID | Result | What happened |
 |---|---|---|
-| S1–S3 | ⏭️ | Would mean killing your live Peak or running a replay that sends alerts to your phone. Checked by reading the code only. |
+| S1 | ✅ | (Fri night, replay, phone alerts off) Database cut for 60 s mid-replay: every write retried with growing waits, no crash, all 79 minutes saved, the Pretti story explained once it came back |
+| AI down | ✅ | AI and embedding keys broken: no crash, stories hidden as "AI unavailable", embeddings switched to the local model; with the AI back, the hidden story was explained. **Fixed:** a refused key was retried 9 times per story (~40 s wasted); now it stops at once |
+| B7 | ✅ | Connection cut mid-stream: reconnected and resumed from the last post (Jetstream cursor), longest pause 0.4 s, 0 repeated posts. **Fixed:** before, every post written during a drop was lost |
+| B8 | ✅ | Dead first server: skipped, next one used. **Fixed:** the only backup address was wrong; now Bluesky's 4 public servers |
+| S2 | 📖 | By reading run.sh: if the worker crashes, run.sh stops the dashboard too and Peak stays off until restarted by hand (no auto-restart) |
+| S3 | ⏭️ | Needs restarting live Peak mid-story |
+| Found | ⚠️ | A story the AI can't make sense of is still shown ("Undetermined Trend: insufficient data") |
 
 ---
 

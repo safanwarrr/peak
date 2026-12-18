@@ -1,6 +1,7 @@
 """Reads the Bluesky firehose and yields clean English posts."""
 import asyncio
 import json
+from collections import deque
 import websockets
 import config
 
@@ -10,7 +11,10 @@ KEEP_DIDS = set()
 
 def parse(raw: str):
     """Turn one raw Jetstream message into a post dict, or None if we don't want it."""
-    msg = json.loads(raw)
+    return parse_msg(json.loads(raw))
+
+
+def parse_msg(msg):
     if msg.get("kind") != "commit":
         return None
     c = msg.get("commit", {})
@@ -42,17 +46,26 @@ def parse(raw: str):
 
 
 async def stream():
-    """Yield (raw, post) forever, trying each endpoint and reconnecting on failure."""
-    backoff = 1
+    """Yield (raw, post) forever, trying each server in turn and reconnecting on failure with growing waits.
+    After a drop it asks the server to resume from just before the last post seen (Jetstream's cursor), so the
+    posts written during the gap still arrive (posts already passed on are skipped)."""
+    backoff, last_us = 1, None
+    recent, seen = deque(maxlen=5000), set()   # posts already passed on, so the rewound seconds aren't repeated
     while True:
         for url in config.JETSTREAM_URLS:
+            full = f"{url}&cursor={last_us - config.JETSTREAM_REWIND_US}" if last_us else url
             try:
-                async with websockets.connect(url, open_timeout=10, max_size=None, ping_interval=20) as ws:
-                    print(f"[jetstream] connected: {url.split('?')[0]}")
+                async with websockets.connect(full, open_timeout=10, max_size=None, ping_interval=20) as ws:
+                    print(f"[jetstream] connected: {url.split('?')[0]}" + (" (resuming where it left off)" if last_us else ""))
                     backoff = 1
                     async for raw in ws:
-                        post = parse(raw)
-                        if post:
+                        msg = json.loads(raw)
+                        last_us = msg.get("time_us") or last_us
+                        post = parse_msg(msg)
+                        if post and post["uri"] not in seen:
+                            if len(recent) == recent.maxlen:
+                                seen.discard(recent[0])
+                            recent.append(post["uri"]); seen.add(post["uri"])
                             yield raw, post
             except Exception as e:
                 print(f"[jetstream] {url.split('?')[0]} failed: {e!r}")

@@ -52,7 +52,8 @@ class Explainer:
 
     def _ask(self, messages, models=None):
         """Try each model in order. A model out of daily requests is skipped (until it resets) at
-        once instead of retried; other errors (busy minute, network) get a few quick retries."""
+        once instead of retried; a refused key stops at once; other errors (busy minute, network) get a few
+        quick retries."""
         for model in models or config.GROQ_EXPLAIN_MODELS:
             if self.spent.get(model, 0) > time.time():
                 continue
@@ -72,6 +73,11 @@ class Explainer:
                         self.spent[model] = time.time() + _retry_after(msg)
                         print(f"[explainer] {model} is out of free requests for today; trying the next model")
                         break
+                    if getattr(e, "status_code", None) in (401, 403):
+                        # the key itself was refused: every model uses the same key, so retrying is pointless.
+                        # Stories wait as "AI unavailable" and are retried later (retry_unexplained).
+                        print(f"[explainer] Groq refused the key ({e.status_code}): check GROQ_API_KEY in .env")
+                        return None
                     print(f"[explainer] {model} attempt {attempt + 1} failed ({getattr(e, 'status_code', None) or type(e).__name__}); retrying in {delay}s")
                     time.sleep(delay)
                     delay *= 2

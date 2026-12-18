@@ -12,11 +12,13 @@ SITE_URL = os.getenv("PEAK_SITE_URL", "https://peak-blush.vercel.app").rstrip("/
 VOYAGE_API_KEY = os.getenv("VOYAGE_API_KEY", "")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 
-JETSTREAM_URLS = [
+JETSTREAM_URLS = [   # Bluesky's public Jetstream servers, tried in turn
     "wss://jetstream2.us-east.bsky.network/subscribe?wantedCollections=app.bsky.feed.post",
-    "wss://jetstream.us-east.bsky.network/xrpc/network.bsky.jetstream.subscribeEvents"
-    "?collections=app.bsky.feed.post&kinds=commit",
+    "wss://jetstream1.us-east.bsky.network/subscribe?wantedCollections=app.bsky.feed.post",
+    "wss://jetstream1.us-west.bsky.network/subscribe?wantedCollections=app.bsky.feed.post",
+    "wss://jetstream2.us-west.bsky.network/subscribe?wantedCollections=app.bsky.feed.post",
 ]
+JETSTREAM_REWIND_US = 5_000_000   # on reconnect, resume 5 s before the last post seen, so a drop loses nothing
 LANG = "en"
 # record-only mode (./run.sh --record-only): save posts and spot spikes, but make no AI or embedding
 # requests at all, e.g. overnight, so Groq's daily allowances are full for the demo
