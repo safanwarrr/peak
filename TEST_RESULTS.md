@@ -214,3 +214,4 @@ Results: ✅ pass · ❌ fail · ⚠️ works but with a weakness · ⏭️ not 
 
 **Caveats:** these are bare headlines, while Peak scores its own one-line AI summary, which usually says more. The labels are mine.
 **Improvement (named method):** the cut-off is one number for every topic, but broad topics ("natural disasters", "public health") score higher on everything. **Per-topic calibration** (Platt scaling per topic, from taps) or a slightly stricter start (0.48) would halve the wrong alerts and cost 2 of 26 catches. Each journalist's own cut-off already moves with their taps once they have 5 of each kind.
+**Chosen:** **background normalisation**. When a topic is added, score it once against about 100 recent unrelated headlines (1 Voyage call), and only match stories that score unusually high for that topic (z-score / empirical p-value). Broad topics get a stricter bar from day one, and per-journalist **Platt scaling** fine-tunes it from taps.
