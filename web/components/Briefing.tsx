@@ -57,7 +57,7 @@ export default function Briefing() {
             <h1 className="mt-4 text-4xl font-black leading-[0.98] tracking-[-0.045em] md:text-6xl">{t.title}</h1>
             <p className="mt-4 text-lg text-muted md:text-xl">{t.oneLine}</p>
 
-            <div className="mt-8 rounded-3xl border border-line bg-card p-5 pt-9 md:p-6 md:pt-10">
+            {t.series.some((p) => p.n > 0) && <div className="mt-8 rounded-3xl border border-line bg-card p-5 pt-9 md:p-6 md:pt-10">
               <TrendChart id={t.id} series={t.series} normal={t.normal} since={t.since} now={status.now}
                 forecast={t.forecast} peakedAt={t.peakedAt} height={200} />
               <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
@@ -65,7 +65,7 @@ export default function Briefing() {
                 <span className="flex items-center gap-1.5"><i className="h-0 w-4 border-t border-dashed border-faint" /> normal level</span>
                 {t.forecast && <span className="flex items-center gap-1.5"><i className="h-3 w-4 bg-calm/15" /> predicted peak window</span>}
               </div>
-            </div>
+            </div>}
 
             <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
               {[

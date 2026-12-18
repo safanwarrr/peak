@@ -25,15 +25,15 @@ function Card({ t, now, replay, big = false, i }: { t: TrendSummary; now: string
       </div>
       <h3 className={`mt-4 font-bold leading-[1.05] tracking-[-0.03em] ${big ? "text-3xl md:text-[2.6rem]" : "text-xl"}`}>{t.title}</h3>
       <p className={`mt-2 text-muted ${big ? "max-w-2xl text-base md:text-lg" : "line-clamp-2 text-sm"}`}>{t.oneLine}</p>
-      <div className={big ? "mt-9" : "mt-5"}>
+      {t.series.some((p) => p.n > 0) && <div className={big ? "mt-9" : "mt-5"}>
         <TrendChart id={t.id} series={t.series} normal={t.normal} since={t.since} now={now}
           forecast={t.forecast} peakedAt={t.peakedAt} height={big ? 170 : 90} labels={big} />
-      </div>
+      </div>}
       <div className="mt-4 flex flex-wrap items-end justify-between gap-3 border-t border-line pt-4 text-sm">
         <span><Expect t={t} /></span>
-        <span className="num text-muted">
+        {t.series.some((p) => p.n > 0) && <span className="num text-muted">
           <b className="text-ink">{t.perMin}</b>/min · {times(t.perMin, t.normal)} normal · {compact(t.total)} posts
-        </span>
+        </span>}
       </div>
       <span className="mt-3 text-sm font-semibold opacity-0 transition group-hover:opacity-100">Open briefing →</span>
     </Link>
@@ -93,7 +93,9 @@ export default function Home() {
         {error && !data && <Empty text="Can't reach Peak's database right now. It will retry on its own." />}
         {data && !status && <Empty text="Peak isn't running yet. Start the reader and stories will appear here." />}
         {status && !live.length && (
-          <Empty text={status.mode === "Warming up"
+          <Empty text={status.mode === "Offline"
+            ? `Peak is paused. It last read Bluesky on ${new Date(status.now).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}, and new stories appear here as soon as it's running again.`
+            : status.mode === "Warming up"
             ? "Peak is learning what normal looks like (15 minutes). Stories appear here as they start rising."
             : "Nothing is breaking right now. Peak is watching every post and will flag the next story the moment it starts rising."} />
         )}
@@ -106,7 +108,7 @@ export default function Home() {
 
       {status && done.length > 0 && (
         <section className="mx-auto max-w-6xl px-5 pb-12 md:px-8">
-          <h2 className="mb-5 text-sm font-semibold uppercase tracking-[0.18em] text-muted">Earlier today</h2>
+          <h2 className="mb-5 text-sm font-semibold uppercase tracking-[0.18em] text-muted">{status.mode === "Offline" ? "Last stories before Peak paused" : "Earlier today"}</h2>
           <div className="grid gap-4 md:grid-cols-3">
             {done.map((t, i) => <Card key={t.id} t={t} now={status.now} replay={replay} i={i} />)}
           </div>
