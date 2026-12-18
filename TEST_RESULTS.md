@@ -166,7 +166,7 @@ Results: ✅ pass · ❌ fail · ⚠️ works but with a weakness · ⏭️ not 
 | AI down | ✅ | AI and embedding keys broken: no crash, stories hidden as "AI unavailable", embeddings switched to the local model; with the AI back, the hidden story was explained. **Fixed:** a refused key was retried 9 times per story (~40 s wasted); now it stops at once |
 | B7 | ✅ | Connection cut mid-stream: reconnected and resumed from the last post (Jetstream cursor), longest pause 0.4 s, 0 repeated posts. **Fixed:** before, every post written during a drop was lost |
 | B8 | ✅ | Dead first server: skipped, next one used. **Fixed:** the only backup address was wrong; now Bluesky's 4 public servers |
-| S2 | 📖 | By reading run.sh: if the worker crashes, run.sh stops the dashboard too and Peak stays off until restarted by hand (no auto-restart) |
+| S2 | ✅ | **Fixed:** live Peak now restarts the worker by itself after a crash (supervise.sh: waits 10 s, 20 s, 40 s ... up to 5 min if it keeps crashing). Tested with a fake crashing worker: restarted twice, and Ctrl+C left nothing running |
 | S3 | ⏭️ | Needs restarting live Peak mid-story |
 | Found | ⚠️ | A story the AI can't make sense of is still shown ("Undetermined Trend: insufficient data") |
 

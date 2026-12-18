@@ -45,7 +45,9 @@ if [ -n "$REPLAY" ]; then
   export PEAK_REFRESH_S=3   # replays move fast, so refresh the page more often
 else
   echo "Going live on the Bluesky firehose${PEAK_RECORD_ONLY:+ (record-only: no AI requests)}"
-  .venv/bin/python -u worker.py > logs/worker.log 2>&1 &
+  : > logs/worker.log
+  # live: if the worker crashes, it is started again by itself (supervise.sh)
+  ./supervise.sh logs/worker.log .venv/bin/python -u worker.py &
   unset PEAK_DASH_DB
 fi
 WORKER=$!
