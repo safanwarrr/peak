@@ -40,16 +40,25 @@ function summarise(t: Document, pts: Point[]): TrendSummary {
   const sm = pts.map((_, i) => pts.slice(Math.max(0, i - 1), i + 2).reduce((a, p) => a + p.n, 0) / 3);
   let best = -1;
   pts.forEach((p, i) => { if (new Date(p.t).getTime() >= created && (best < 0 || sm[i] > sm[best])) best = i; });
-  const busiest = best >= 0 ? sm[best] : 0;
-  // momentum: the last 5 minutes against the 5 before, straight from the post counts (no prediction)
-  const avg = (a: Point[]) => a.reduce((s, p) => s + p.n, 0) / Math.max(1, a.length);
-  const last5 = avg(pts.slice(-5)), prev5 = avg(pts.slice(-10, -5));
+  // momentum, straight from the post counts (no prediction): is the last 5 minutes clearly different from the
+  // 5 before, measured against this story's own minute-to-minute wobble? "Clearly" = 2 wobbles (~95% sure).
+  const avg = (a: number[]) => a.reduce((s, v) => s + v, 0) / Math.max(1, a.length);
+  const ns = pts.map((p) => p.n);
+  const last5 = avg(ns.slice(-5)), prev5 = avg(ns.slice(-10, -5));
+  const recent = ns.slice(-20), diffs = recent.slice(1).map((v, i) => v - recent[i]);
+  const wobble = Math.max(avg(diffs.map((d) => d * d)) / 2, last5, 1);   // per-minute variance, at least Poisson
+  const se = Math.sqrt(2 * wobble / 5);
+  let busiest5 = 0;
+  for (let i = 0; i + 5 <= ns.length; i++) {
+    if (new Date(pts[i + 4].t).getTime() >= created) busiest5 = Math.max(busiest5, avg(ns.slice(i, i + 5)));
+  }
   const normal = t.baseline_per_min ?? t.flag?.baseline ?? 0;
   const change = prev5 > 0 ? Math.round((last5 / prev5 - 1) * 100) : null;
+  const clearly = (a: number, b: number) => (a - b) / se >= 2;
   const state: TrendSummary["state"] =
-    resolved || last5 <= Math.max(1.5 * normal, 0.25 * busiest) ? "Over"
-    : change !== null && change >= 15 && last5 >= 0.8 * busiest ? "Growing"
-    : (change !== null && change <= -15) || last5 < 0.6 * busiest ? "Slowing"
+    resolved || !clearly(last5, normal) ? "Over"
+    : clearly(last5, prev5) ? "Growing"
+    : clearly(prev5, last5) || clearly(busiest5, last5) ? "Slowing"
     : "Steady";
   return {
     id: String(t._id), title: t.title, oneLine: (t.one_line ?? "").replaceAll("—", ", "),
@@ -122,16 +131,19 @@ export async function getTrend(replay: boolean, id: string): Promise<{ status: S
     { projection: { text: 1, uri: 1, did: 1, time_us: 1 } }).sort({ time_us: -1 }).limit(80).toArray();
   const seen = new Set<string>();
   const unique = raw.filter((p) => { const k = p.text.slice(0, 80); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 25);
-  const extra = await enrich(unique.map((p) => p.uri));
-  const posts: Post[] = unique.map((p) => {
+  const fp = t.first_post as { uri: string; text: string; time_us: number } | null | undefined;
+  const extra = await enrich([...(fp ? [fp.uri] : []), ...unique.map((p) => p.uri)]);
+  const toPost = (p: { uri: string; text: string; time_us: number }): Post => {
     const e = extra.get(p.uri);
     return {
-      text: p.text, url: postUrl(p.uri), time: new Date(p.time_us / 1000).toISOString(),
+      text: e?.record?.text ?? p.text, url: postUrl(p.uri), time: new Date(p.time_us / 1000).toISOString(),
       name: e?.author?.displayName || e?.author?.handle || "Bluesky user",
       handle: e?.author?.handle ?? "", avatar: e?.author?.avatar ?? null,
       likes: e?.likeCount ?? 0, reposts: e?.repostCount ?? 0,
     };
-  });
+  };
+  const posts: Post[] = unique.map((p) => toPost(p as unknown as { uri: string; text: string; time_us: number }));
+  const firstPost = fp ? toPost(fp) : null;
   // on-topic first: posts using more of the story's words (phrases count double), then the most shared
   const words: string[] = (t.terms ?? []).map((w: string) => w.toLowerCase());
   const topic = (p: Post) => words.reduce((n, w) => n + (p.text.toLowerCase().includes(w) ? (w.includes(" ") ? 2 : 1) : 0), 0);
@@ -140,5 +152,5 @@ export async function getTrend(replay: boolean, id: string): Promise<{ status: S
   const ranked = best.filter((p) => topic(p) >= Math.min(top, 2)).slice(0, 6);
 
   return { status, trend: { ...summary, sentence: t.status === "resolved" ? t.sentence ?? null : t.ai_sentence ?? t.template_sentence ?? null,
-    posts: ranked, sample: t.sample ?? [] } };
+    posts: ranked.filter((p) => p.url !== firstPost?.url), sample: t.sample ?? [], firstPost, campaign: !!t.campaign } };
 }

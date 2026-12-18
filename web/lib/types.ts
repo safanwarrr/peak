@@ -24,7 +24,11 @@ export type Post = {
   name: string; handle: string; avatar: string | null; likes: number; reposts: number;
 };
 
-export type TrendDetail = TrendSummary & { sentence: string | null; posts: Post[]; sample: string[] };
+export type TrendDetail = TrendSummary & {
+  sentence: string | null; posts: Post[]; sample: string[];
+  firstPost: Post | null;   // the earliest post Peak saw using the story's words (from its last 30 minutes)
+  campaign: boolean;        // many near-identical posts: a possible coordinated campaign
+};
 
 export type Status = {
   mode: "Live" | "Replay" | "Warming up" | "Offline";

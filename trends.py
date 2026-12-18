@@ -23,12 +23,18 @@ def window_posts(term, recent, minute, minutes=5):
     return [p for t_us, p, ts in recent if t_us >= since and term in ts]
 
 
-def first_post(term, recent):
-    """The earliest post Peak has in memory (last 30 minutes) that used the term."""
-    for _, p, ts in recent:
-        if term in ts:
-            return {"uri": p["uri"], "did": p["did"], "text": p["text"][:500], "time_us": p["time_us"], "term": term}
-    return None
+def first_post(term, recent, gap_min=3):
+    """The post that started the current burst: walking back from now through posts using the term, the
+    earliest one before a quiet gap of 3+ minutes (so an unrelated use of the word 25 minutes ago isn't picked).
+    Only covers Peak's last 30 minutes in memory."""
+    uses = [p for _, p, ts in recent if term in ts]
+    if not uses:
+        return None
+    start = len(uses) - 1
+    while start > 0 and uses[start]["time_us"] - uses[start - 1]["time_us"] <= gap_min * 60_000_000:
+        start -= 1
+    p = uses[start]
+    return {"uri": p["uri"], "did": p["did"], "text": p["text"][:500], "time_us": p["time_us"], "term": term}
 
 
 def posts_for(term, recent):
