@@ -33,6 +33,8 @@ Rule: every feature must help the journalist do their job. No self-promotion fea
    tested cut-offs until then.
 3. First source: the earliest post that started the story, top of the briefing.
 4. Follow your beat: pick topics, only get alerts for matching stories (MongoDB Vector Search).
+   No fixed match cut-off: Rocchio relevance feedback. Each "Not my beat" tap, or opened briefing,
+   moves that journalist's topic towards stories they want and away from ones they don't.
 5. QR code so judges can join the bot on their phones during the demo.
 6. All weekend: Peak running live, recording, to catch real stories for the demo.
 
