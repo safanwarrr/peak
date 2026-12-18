@@ -118,7 +118,9 @@ class SlowDetector:
                     self.flagged.add(t)
                     out.append({"term": t, "count": int(x), "baseline": round(mu, 2), "kind": "slow",
                                 "cusum": round(self.S[t], 1), "p_change": round(p, 3),
-                                "level": 0.01 if p >= 0.99 else 0.10, "z": None, "p": 1 - p})
+                                # noisier than minute spikes (Friday-only words flag until a week of profile is
+                                # learned), so slow stories go to journalists who chose "More" (10%) or "Everything"
+                                "level": 0.10, "z": None, "p": 1 - p})
         return out
 
 
