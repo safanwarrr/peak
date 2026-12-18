@@ -49,8 +49,24 @@ def posts_for(term, recent):
     return out
 
 
+_NB = {}
+
+
+def adult_probability(text):
+    """Naive Bayes (nsfw_model.json, learned from posts Bluesky labelled adult): chance a post's words are adult
+    content. Catches spam that tags itself #nsfw but carries no Bluesky label."""
+    if not _NB:
+        import json, os, re
+        m = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "nsfw_model.json")))
+        _NB.update(odds=m["odds"], prior=m["prior"], tok=re.compile(m["token"]))
+    z = _NB["prior"] + sum(_NB["odds"].get(w, 0.0) for w in set(_NB["tok"].findall(text.lower())))
+    return 1 / (1 + np.exp(-np.clip(z, -50, 50)))
+
+
 def is_nsfw(post):
-    return bool(set(post.get("labels") or []) & config.NSFW_LABELS)
+    # Bluesky's own labels, or our Naive Bayes very sure (P > 0.99: 0.6% of ordinary posts, and 0-2% of the
+    # posts in every real story on file, against 81-100% in the porn-spam flags)
+    return bool(set(post.get("labels") or []) & config.NSFW_LABELS) or adult_probability(post.get("text", "")) > 0.99
 
 
 def live_trend_ids(db):
@@ -211,10 +227,15 @@ def handle_flag(db, emb, explainer, flag, recent, minute, on_placed=None):
 
 def explain_trend(db, emb, explainer, tid, nsfw_share, posts=()):
     trend = db.trends.find_one({"_id": tid})
+    if nsfw_share > 0.3:
+        # adult content (Bluesky's labels or our Naive Bayes): hidden straight away, no AI call spent on it
+        db.trends.update_one({"_id": tid}, {"$set": {"hidden": True, "hidden_reason": "adult content",
+                                                     "nsfw_share": nsfw_share, "explained_at": datetime.now(timezone.utc)}})
+        print(f"[trends] {trend['terms']} hidden: adult content ({nsfw_share:.0%} of posts), no AI call")
+        return
     sample = varied_sample(db, emb, tid, config.SAMPLE_POSTS)
     info = explainer.explain(trend["terms"], sample or list(posts)[:config.SAMPLE_POSTS])
-    hidden_reason = ("NSFW labels on posts" if nsfw_share > 0.3
-                     else None if info["safe_for_demo"] else (info.get("error") or "LLM marked unsafe"))
+    hidden_reason = None if info["safe_for_demo"] else (info.get("error") or "LLM marked unsafe")
     db.trends.update_one({"_id": tid}, {"$set": {
         **{k: info[k] for k in ("title", "one_line", "category", "safe_for_demo")},
         "hidden": hidden_reason is not None, "hidden_reason": hidden_reason, "nsfw_share": nsfw_share,
