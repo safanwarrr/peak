@@ -70,6 +70,11 @@ class SpikeDetector:
         corr = 1 - (1 - self.alpha) ** max(self.minutes, 1)
         return self.lam.get(term, 0.0) / corr
 
+    def usual(self, term):
+        """(usual uses per minute, usual spread per minute) for a word, bias-corrected."""
+        corr = 1 - (1 - self.alpha) ** max(self.minutes, 1)
+        return self.lam.get(term, 0.0) / corr, self.var.get(term, 0.0) / corr
+
     def update(self, counts):
         """Feed one finished minute. Returns (new_flags, top_by_z)."""
         a = self.alpha
