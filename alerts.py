@@ -1,16 +1,19 @@
-"""Telegram alerts: anyone who sends /start to the bot gets a push the moment a story starts rising, with a
-button that opens its briefing. Each journalist can tune what they get:
+"""Telegram alerts: a journalist makes a Peak account on the website, connects Telegram by scanning a QR code
+(a one-time /start <code> link), and gets a push the moment a story starts rising, with a button that opens
+its briefing. Their account page (website) holds their settings, which this bot reads for every alert:
 
-  /sensitivity   only the sure ones (1% level, the default) / more (10%) / everything (25%)
-  /beat <topic>  only stories about their topics (beats.py), learning from their feedback
-  /outlet <handle>  add an outlet (e.g. their local paper) to "who's covered it yet"
+  sensitivity    only the sure ones (1% level, the default) / more (10%) / everything (25%)
+  topics         only stories about their topics (beats.py, matched by meaning), learning from their feedback
+  outlets        their own outlets, added to "who's covered it yet"
   buttons on every alert: Useful / Not a story / Not my beat. "Not a story" and "Useful" train the junk
-  filter (junk.py); "Useful" and "Not my beat" train that journalist's beat (Rocchio).
+  filter (junk.py); "Useful" and "Not my beat" train that journalist's topics (Rocchio).
+
+People who just tap Start without an account get every "sure" story.
 
 Two background threads, started by worker.py when TELEGRAM_BOT_TOKEN is set:
   - listen(): reads messages and button presses (live Peak only: one program may read the bot);
   - announce(): every few seconds, sends each new story to the journalists it suits.
-Subscribers and feedback live in the main database, so people who joined also get alerts during replays."""
+Subscribers, accounts and feedback live in the main database, so followers also get alerts during replays."""
 import json
 import threading
 import time
@@ -31,17 +34,12 @@ SENSITIVITY = {0.01: "Only the sure ones", 0.10: "More", 0.25: "Everything"}
 DEFAULT_SENSITIVITY = 0.01   # tested: at this level the stories kept were mostly real
 WELCOME = ("You're following Peak. 🔴\n\nWhen a story starts rising on Bluesky, you'll get a message here "
            "with what it is and a link to its briefing.\n\n"
-           "Make it yours:\n"
-           "/sensitivity: more alerts, or only the sure ones\n"
-           "/beat UK politics: only stories on your topics (add as many as you like; /beats to see them)\n"
-           "/outlet yourpaper.co.uk: watch your own outlets in \"who's covered it yet\" (/outlets to see them)\n\n"
-           "Every alert has buttons: tell Peak what's useful and what isn't, and it learns.\n/stop to stop.")
+           "Choose how many alerts you get, your topics and the outlets you watch on the Peak website: "
+           "{site}/account\n\nEvery alert has buttons: tell Peak what's useful and what isn't, and it learns.\n/stop to stop.")
 THANKS = {"useful": "👍 Thanks! Peak will send you more stories like this.",
           "notstory": "🚫 Thanks! Peak will learn to skip stories like this.",
           "notbeat": "Thanks! Peak will adjust your topic."}
-COMMANDS = [("sensitivity", "More alerts, or only the sure ones"), ("beat", "Follow a topic, e.g. /beat UK politics"),
-            ("beats", "Your topics"), ("outlet", "Watch an outlet, e.g. /outlet bbcnewsnight.bsky.social"),
-            ("outlets", "Your outlets"), ("help", "What Peak can do"), ("stop", "Stop alerts")]
+COMMANDS = [("settings", "Change your alerts on the Peak website"), ("help", "What Peak does"), ("stop", "Stop alerts")]
 
 
 def call(method, **params):
@@ -120,66 +118,75 @@ class Bot:
         cmd = cmd.lower().split("@")[0]
         if chat is None:
             return
+        welcome = WELCOME.format(site=config.SITE_URL)
         if cmd == "/start":
+            user = self.link(chat, arg.strip(), msg["chat"]) if arg.strip() else None
             self.subs.update_one({"_id": chat}, {"$set": {"joined_at": datetime.now(timezone.utc),
-                                                          "name": msg["chat"].get("first_name")},
+                                                          "name": msg["chat"].get("first_name"),
+                                                          **({"user_id": user["_id"]} if user else {})},
                                                  "$setOnInsert": {"sensitivity": DEFAULT_SENSITIVITY}}, upsert=True)
-            self.say(chat, WELCOME)
-            print(f"[alerts] new follower ({self.subs.count_documents({})} in total)")
+            if user:
+                self.say(chat, f"✅ Connected to your Peak account ({escape(user['email'])}).\n\n" + welcome)
+                print(f"[alerts] a Peak account connected its Telegram ({self.subs.count_documents({})} follower(s))")
+            else:
+                if arg.strip():
+                    self.say(chat, "That connect link has expired. Make a new one on your Peak account page; "
+                                   "until then you get every story.")
+                self.say(chat, welcome)
+                print(f"[alerts] new follower ({self.subs.count_documents({})} in total)")
             return
         if cmd == "/stop":
             self.subs.delete_one({"_id": chat})
+            self.main.users.update_many({"telegram.chat": chat}, {"$unset": {"telegram": ""}})
             self.say(chat, "Stopped. Send /start to follow Peak again.")
             return
-        sub = self.subs.find_one({"_id": chat})
-        if not sub:
+        if not self.subs.find_one({"_id": chat}):
             self.say(chat, "Send /start first.")
-            return
-        if cmd == "/help":
-            self.say(chat, WELCOME)
-        elif cmd == "/sensitivity":
-            now = sub.get("sensitivity", DEFAULT_SENSITIVITY)
-            self.say(chat, "How many alerts do you want?\n\n<b>Only the sure ones</b> (default): the most surprising stories only.\n"
-                           "<b>More</b>: smaller stories too, with more false alarms.\n<b>Everything</b>: you miss the least, but expect noise.",
-                     reply_markup={"inline_keyboard": [[{"text": ("✓ " if q == now else "") + name, "callback_data": f"sens:{q}"}]
-                                                       for q, name in SENSITIVITY.items()]})
-        elif cmd == "/beat":
-            topic = arg.strip()[:60]
-            if not topic:
-                self.say(chat, "Tell me the topic, e.g. <code>/beat UK politics</code>")
-                return
-            vec = self.beats.vector(topic) if self.beats else None
-            beat = {"text": topic, "vec": vec, "model": self.beats.emb.provider if (self.beats and vec) else None}
-            self.subs.update_one({"_id": chat}, {"$push": {"beats": beat}})
-            self.say(chat, f"Following <b>{escape(topic)}</b>. You'll now only get stories on your topics. /beats to see them.")
-        elif cmd == "/beats":
-            beats = sub.get("beats", [])
-            if not beats:
-                self.say(chat, "No topics yet, so you get every story. Add one: <code>/beat UK politics</code>")
-            else:
-                self.say(chat, "Your topics (tap to remove):", reply_markup={"inline_keyboard": [
-                    [{"text": f"✕ {b['text']}" + (f" (learned from {b['nudges']} taps)" if b.get("nudges") else ""),
-                      "callback_data": f"beatdel:{i}"}] for i, b in enumerate(beats)]})
-        elif cmd == "/outlet":
-            found = newsrooms.resolve(arg) if arg.strip() else None
-            if not found:
-                self.say(chat, "I couldn't find that Bluesky account. Use its handle, e.g. <code>/outlet bbcnewsnight.bsky.social</code>")
-                return
-            did, name = found
-            self.subs.update_one({"_id": chat, "outlets.did": {"$ne": did}},
-                                 {"$push": {"outlets": {"did": did, "name": name, "handle": arg.strip().lstrip("@")}}})
-            self.say(chat, f"Watching <b>{escape(name)}</b> too. Alerts will say if it has posted the story yet "
-                           "(from its next post onwards).")
-        elif cmd == "/outlets":
-            mine = sub.get("outlets", [])
-            text = f"Peak watches {len(newsrooms.OUTLETS)} outlets for everyone (Reuters, AP, the Guardian, Sky News…)."
-            if mine:
-                self.say(chat, text + "\n\nYours (tap to remove):", reply_markup={"inline_keyboard": [
-                    [{"text": f"✕ {o['name']}", "callback_data": f"outdel:{i}"}] for i, o in enumerate(mine)]})
-            else:
-                self.say(chat, text + "\n\nAdd your own: <code>/outlet yourpaper.bsky.social</code>")
+        elif cmd in ("/settings", "/sensitivity", "/beat", "/beats", "/outlet", "/outlets"):
+            self.say(chat, f"Change how many alerts you get, your topics and your outlets here: {config.SITE_URL}/account")
+        elif cmd == "/help":
+            self.say(chat, welcome)
         else:
             self.say(chat, "I didn't get that. /help shows what I can do.")
+
+    def link(self, chat, code, tg_chat):
+        """/start <code> from the website's "Connect Telegram" QR: tie this chat to that Peak account."""
+        now = datetime.now(timezone.utc)
+        user = self.main.users.find_one({"link.code": code, "link.expires": {"$gt": now}})
+        if not user:
+            return None
+        name = " ".join(x for x in (tg_chat.get("first_name"), tg_chat.get("last_name")) if x) or tg_chat.get("username")
+        self.main.users.update_many({"telegram.chat": chat, "_id": {"$ne": user["_id"]}}, {"$unset": {"telegram": ""}})
+        if user.get("telegram") and user["telegram"]["chat"] != chat:   # moved to a new phone / account
+            self.subs.delete_one({"_id": user["telegram"]["chat"]})
+        self.main.users.update_one({"_id": user["_id"]}, {"$set": {"telegram": {"chat": chat, "name": name, "linked_at": now}},
+                                                          "$unset": {"link": ""}})
+        return user
+
+    def prefs(self, sub):
+        """A follower's settings: from their Peak account if they connected one, else the defaults."""
+        user = self.main.users.find_one({"_id": sub["user_id"]}) if sub.get("user_id") else None
+        if user:
+            st = user.get("settings") or {}
+            topics = st.get("topics", [])
+            # topics typed on the website get their meaning-vector here, once
+            if self.beats and any(not t.get("vec") for t in topics):
+                for t in topics:
+                    if not t.get("vec"):
+                        t["vec"] = self.beats.vector(t["text"])
+                        t["model"] = self.beats.emb.provider if t["vec"] else None
+                self.save_topics(user["_id"], topics)
+            return {"user_id": user["_id"], "sensitivity": st.get("sensitivity", DEFAULT_SENSITIVITY),
+                    "beats": topics, "outlets": st.get("outlets", [])}
+        return {"user_id": None, "sensitivity": sub.get("sensitivity", DEFAULT_SENSITIVITY),
+                "beats": sub.get("beats", []), "outlets": sub.get("outlets", [])}
+
+    def save_topics(self, user_id, topics):
+        # match by text, so a topic removed on the website meanwhile isn't brought back
+        user = self.main.users.find_one({"_id": user_id}, {"settings.topics": 1}) or {}
+        by_text = {t["text"]: t for t in topics}
+        fresh = [by_text.get(t["text"], t) for t in (user.get("settings") or {}).get("topics", [])]
+        self.main.users.update_one({"_id": user_id}, {"$set": {"settings.topics": fresh}})
 
     def on_button(self, cb):
         chat = cb["message"]["chat"]["id"]
@@ -191,25 +198,9 @@ class Bot:
             ok = self.say(chat, THANKS[kind], reply_parameters={"message_id": cb["message"]["message_id"]})
             print(f"[alerts] {datetime.now(LONDON):%H:%M:%S} button '{kind}' answered in {time.time() - got:.1f}s"
                   + ("" if ok else " (Telegram refused the reply)"))
-            self.feedback(chat, self.subs.find_one({"_id": chat}) or {}, kind, arg)
+            self.feedback(chat, self.prefs(self.subs.find_one({"_id": chat}) or {}), kind, arg)
             return
-        sub = self.subs.find_one({"_id": chat}) or {}
-        reply = "Done"
-        if kind == "sens":
-            q = float(arg)
-            self.subs.update_one({"_id": chat}, {"$set": {"sensitivity": q}})
-            reply = f"Sensitivity: {SENSITIVITY.get(q, q)}"
-            call("editMessageText", chat_id=chat, message_id=cb["message"]["message_id"], text=f"✓ Sensitivity set: {SENSITIVITY.get(q, q)}")
-        elif kind in ("beatdel", "outdel"):
-            field = "beats" if kind == "beatdel" else "outlets"
-            items = sub.get(field, [])
-            i = int(arg)
-            if 0 <= i < len(items):
-                gone = items.pop(i)
-                self.subs.update_one({"_id": chat}, {"$set": {field: items}})
-                reply = f"Removed {gone.get('text') or gone.get('name')}"
-                call("editMessageText", chat_id=chat, message_id=cb["message"]["message_id"], text=f"✓ {reply}")
-        call("answerCallbackQuery", callback_query_id=cb["id"], text=reply)
+        call("answerCallbackQuery", callback_query_id=cb["id"])   # old buttons (settings moved to the website)
 
     def find_trend(self, tid):
         for d in (self.main, get_db(config.MONGODB_DB + "_replay")):
@@ -232,9 +223,12 @@ class Bot:
             i = self.beats.match(beats, t, vec) if kind == "useful" else (t.get("_beat_for", {}).get(str(chat)))
             if i is None and kind == "notbeat":
                 i = 0 if len(beats) == 1 else None
-            if i is not None and i < len(beats):
+            if i is not None and i < len(beats) and vec is not None:
                 beats[i] = self.beats.feedback(beats[i], vec, kind == "useful")
-                self.subs.update_one({"_id": chat}, {"$set": {"beats": beats}})
+                if sub.get("user_id"):
+                    self.save_topics(sub["user_id"], beats)
+                else:
+                    self.subs.update_one({"_id": chat}, {"$set": {"beats": beats}})
         print(f"[alerts] feedback: {names[kind]} on '{t.get('title')}'")
 
     # ---------- sending ----------
@@ -280,12 +274,13 @@ class Bot:
         vec = recent = None
         sent, skipped = 0, []
         beat_for = {}
-        for s in self.subs.find({}):
-            if level > s.get("sensitivity", DEFAULT_SENSITIVITY):
+        for sub in self.subs.find({}):
+            s = {**self.prefs(sub), "_id": sub["_id"]}
+            if level > s["sensitivity"]:
                 skipped.append("sensitivity")
                 continue
             beat_text = None
-            beats = s.get("beats", [])
+            beats = s["beats"]
             if beats:
                 if self.beats and vec is None:
                     vec = self.beats.story_vector(self.db, t)

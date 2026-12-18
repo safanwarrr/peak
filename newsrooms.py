@@ -70,15 +70,18 @@ class Recorder:
                         "saved_at": datetime.now(timezone.utc), "url": web_url(post["uri"])})
 
     def _follow_custom(self):
-        """Every minute, also watch the outlets journalists added in the Telegram bot (/outlet)."""
+        """Every minute, also watch the outlets journalists added on their Peak account page."""
         import time
         import jetstream
         from db import get_db
-        subs = get_db().telegram_subscribers
+        main = get_db()
         while True:
             try:
-                extra = {o["did"]: o["name"] for s in subs.find({"outlets": {"$exists": True}}, {"outlets": 1})
+                extra = {o["did"]: o["name"] for s in main.telegram_subscribers.find({"outlets": {"$exists": True}}, {"outlets": 1})
                          for o in s.get("outlets", [])}
+                extra.update({o["did"]: o["name"] for u in main.users.find({"settings.outlets.0": {"$exists": True}},
+                                                                           {"settings.outlets": 1})
+                              for o in u["settings"]["outlets"]})
                 new = {**self.default, **extra}
                 if set(new) != set(self.dids):
                     print(f"[newsrooms] now watching {len(new)} outlets ({len(extra)} added by journalists)")
