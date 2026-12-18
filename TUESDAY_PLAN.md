@@ -18,6 +18,10 @@ Rule: every feature must help the journalist do their job. No self-promotion fea
    No settings fixed by us: learning speed, minimum accounts and minutes-in-a-row are learned from the
    recorded data; the one human choice (how many false alarms are acceptable) goes to the journalist:
    a sensitivity setting in the Telegram bot ("more alerts, some false" / "only the sure ones").
+   Same maths for the growing/slowing label: "still growing" only when the change is bigger than this
+   story's usual wobble, instead of the fixed ±15% over 5 minutes.
+   Journalists can add their own outlets to "Who's covered it yet" (e.g. their local paper or a rival),
+   on top of the 18 watched by default.
 2. Bot and spam filter: drop weather bots (iembot, forecast discussions) and copy-paste runs.
    Needed for 1, and it doubles as the "possible coordinated campaign" warning.
 3. First source: the earliest post that started the story, top of the briefing.
