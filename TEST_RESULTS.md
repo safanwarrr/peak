@@ -177,7 +177,7 @@ Results: ✅ pass · ❌ fail · ⚠️ works but with a weakness · ⏭️ not 
 
 ## 4. Accuracy improvements (biggest first, each with a named method we can test on labelled data)
 
-1. **Fix the junk filter throwing away real news.** Add a feature: "copies that share a news link from many different accounts" (real news) versus "templated copies with numbers swapped" (bots). Then train **logistic regression** on hand-labelled flags from all recordings (about 100), checked with **leave-one-out**. Target: keep Pretti and still drop all 43 bot flags.
+1. **Fix the junk filter throwing away real news.** Add a feature: "copies that share a news link from many different accounts" (real news) versus "templated copies with numbers swapped" (bots). Then train **logistic regression** on hand-labelled flags from all recordings (about 100), checked with **leave-one-out**. Target: keep Pretti and still drop all 43 bot flags. Decide with a **cost-sensitive rule (Bayes decision theory)**: hiding real news costs far more than showing a bot, so hide only when P(junk) is very high (e.g. > 0.9). Anything less certain is still shown, with a "possible bots" warning.
 2. **Catch slow-building stories** (Lords, Epstein) with **CUSUM**, a control chart built for small, steady rises. Run it on each word's share of all posts, against a slow baseline (hours, not minutes). Test: does it catch Lords and Epstein today without flagging "morning"?
 3. **Catch stories spread over several words** (the earthquake) by adding up words that appear in the same posts (co-occurrence groups) before testing for surprise. Test on today's quake.
 4. **Self-tagged porn**: count #nsfw / #porn hashtags as NSFW, not only Bluesky's labels. That would have hidden all 8 of today's flags without an AI call.
