@@ -188,7 +188,7 @@ Results: ✅ pass · ❌ fail · ⚠️ works but with a weakness · ⏭️ not 
 ## 5. Other improvements (not accuracy)
 
 8. Stop double alerts in two layers: (a) **leader election with a lease**: Peak claims a lock record in the database, renews it every 30 s, and it expires after 90 s if Peak crashes; a second copy sends no alerts while the lock is held. (b) **Atomic claim per story**: check and mark "alerted" in one database operation (findOneAndUpdate), so even if the lock fails, only one copy can send each story.
-9. Check the Telegram key in preflight.
+9. Check the Telegram key at start (getMe → "FAIL Telegram" in preflight), and keep watching while running: after 3 refused Telegram calls in a row, the website shows "Alerts paused" until a call works again.
 10. Limit password guesses (e.g. 10 per 15 minutes per email).
 11. Password reset and "delete my account".
 12. Trim spaces round emails on the server; fix the long-password message; let long names wrap.
