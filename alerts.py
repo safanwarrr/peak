@@ -1,7 +1,7 @@
 """Telegram alerts: anyone who sends /start to the bot gets a push the moment a story starts rising, with a
 button that opens its briefing. Each journalist can tune what they get:
 
-  /sensitivity   only the sure ones (1% false alarms) / balanced (10%, the default) / everything (25%)
+  /sensitivity   only the sure ones (1% level, the default) / more (10%) / everything (25%)
   /beat <topic>  only stories about their topics (beats.py), learning from their feedback
   /outlet <handle>  add an outlet (e.g. their local paper) to "who's covered it yet"
   buttons on every alert: Useful / Not a story / Not my beat. "Not a story" and "Useful" train the junk
@@ -26,8 +26,8 @@ from db import get_db
 
 API = "https://api.telegram.org/bot{token}/{method}"
 LONDON = ZoneInfo("Europe/London")
-SENSITIVITY = {0.01: "Only the sure ones", 0.10: "Balanced", 0.25: "Everything"}
-DEFAULT_SENSITIVITY = 0.10
+SENSITIVITY = {0.01: "Only the sure ones", 0.10: "More", 0.25: "Everything"}
+DEFAULT_SENSITIVITY = 0.01   # tested: at this level the stories kept were mostly real
 WELCOME = ("You're following Peak. 🔴\n\nWhen a story starts rising on Bluesky, you'll get a message here "
            "with what it is and a link to its briefing.\n\n"
            "Make it yours:\n"
@@ -120,8 +120,8 @@ class Bot:
             self.say(chat, WELCOME)
         elif cmd == "/sensitivity":
             now = sub.get("sensitivity", DEFAULT_SENSITIVITY)
-            self.say(chat, "How many alerts do you want?\n\n<b>Only the sure ones</b>: about 1 in 100 alerts may be a false alarm.\n"
-                           "<b>Balanced</b>: about 1 in 10.\n<b>Everything</b>: about 1 in 4, but you miss less.",
+            self.say(chat, "How many alerts do you want?\n\n<b>Only the sure ones</b> (default): the most surprising stories only.\n"
+                           "<b>More</b>: smaller stories too, with more false alarms.\n<b>Everything</b>: you miss the least, but expect noise.",
                      reply_markup={"inline_keyboard": [[{"text": ("✓ " if q == now else "") + name, "callback_data": f"sens:{q}"}]
                                                        for q, name in SENSITIVITY.items()]})
         elif cmd == "/beat":

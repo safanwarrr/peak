@@ -6,8 +6,12 @@
   it (negative binomial: a Poisson count whose spread is the word's own; plain Poisson when it is steady).
 - Across all words seen that minute, Benjamini-Hochberg keeps only as many as holds the expected share of
   false alarms at q. Peak checks three q levels at once; each flag records the strictest it passed, so every
-  journalist can choose their own sensitivity: 1% ("only the sure ones"), 10% (balanced), 25% ("everything").
-- A word is flagged once it passes for `streak` minutes in a row (also picked from recorded data)."""
+  journalist can choose their own sensitivity: 1% ("only the sure ones", the default), 10% ("more"),
+  25% ("everything"). The website shows the 1% stories.
+- A word is flagged once it passes for `streak` minutes in a row (also picked from recorded data).
+- A word learns its usual ups and downs 10x more slowly from minutes that already look surprising for it
+  (p < 5%), so a slow rise isn't learned as "normal wobble" before it's flagged (mode "slow_var"; without it
+  the slow-rising Northern Lights clip was never flagged)."""
 import json
 import math
 import os
@@ -19,7 +23,7 @@ import config
 
 LEVELS = (0.01, 0.10, 0.25)          # the sensitivity choices offered to journalists
 SETTINGS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "learned_settings.json")
-DEFAULTS = {"alpha": config.EWMA_ALPHA, "new_word_rate": 0.2, "streak": 2}
+DEFAULTS = {"alpha": config.EWMA_ALPHA, "new_word_rate": 0.2, "streak": 2, "mode": "slow_var"}
 
 
 def learned():
@@ -51,6 +55,7 @@ class SpikeDetector:
     def __init__(self, settings=None):
         s = settings or learned()
         self.alpha, self.new_rate, self.need = s["alpha"], s["new_word_rate"], int(s["streak"])
+        self.mode = s.get("mode", "normal")
         self.lam = {}          # term -> exponentially weighted mean count per minute (raw, bias-corrected on read)
         self.var = {}          # term -> exponentially weighted spread around that mean
         self.streak = {}       # term -> (minutes in a row significant at the loosest level, strictest level seen)
@@ -69,28 +74,45 @@ class SpikeDetector:
         """Feed one finished minute. Returns (new_flags, top_by_z)."""
         a = self.alpha
         corr = 1 - (1 - a) ** max(self.minutes, 1)
-        terms = set(self.lam) | set(counts)
-        cand, cx, cmu, cvar, scored = [], [], [], [], []
-        for term in terms:
-            x = counts.get(term, 0)
-            mu = self.lam.get(term, 0.0) / corr if self.minutes else x
-            v = self.var.get(term, 0.0) / corr if self.minutes else x
-            if x >= 2 and x > mu:
-                cand.append(term); cx.append(x); cmu.append(max(mu, self.new_rate)); cvar.append(v)
+        terms = list(set(self.lam) | set(counts))
+        xs = np.array([counts.get(t, 0) for t in terms], dtype=float)
+        if self.minutes:
+            mus = np.array([self.lam.get(t, 0.0) for t in terms]) / corr
+            vs = np.array([self.var.get(t, 0.0) for t in terms]) / corr
+        else:
+            mus, vs = xs.copy(), xs.copy()
+        ci = np.nonzero((xs >= 2) & (xs > mus))[0]
+        cand = [terms[i] for i in ci]
+        cx, cmu, cvar = xs[ci], np.maximum(mus[ci], self.new_rate), vs[ci]
+        p = surprise(cx, cmu, cvar) if len(ci) else np.array([])
+        # a word doesn't learn from a minute that already looks surprising for it (p < 5%), or a slow rise
+        # would be absorbed into its "normal" before it's ever flagged; it still catches up, 10x more slowly
+        rate = np.full(len(terms), a)
+        vrate = np.full(len(terms), a)
+        if self.mode in ("slow_both", "slow_var") and not self.warming_up:
+            vrate[ci[p < 0.05]] = a / 10
+            if self.mode == "slow_both":
+                rate[ci[p < 0.05]] = a / 10
+        scored = []
+        for j, term in enumerate(terms):
+            x, mu = xs[j], mus[j]
             if x >= config.RISING_MIN_COUNT:
-                scored.append(((x - mu) / math.sqrt(max(v, mu) + 1), term, x, mu))
-            new = (1 - a) * self.lam.get(term, 0.0) + a * x
+                scored.append(((x - mu) / math.sqrt(max(vs[j], mu) + 1), term, int(x), mu))
+            r = rate[j]
+            new = (1 - r) * self.lam.get(term, 0.0) + r * x
             if new < config.BASELINE_PRUNE and x == 0:
                 self.lam.pop(term, None); self.var.pop(term, None)
             else:
+                # bias correction assumes the normal speed; the slower one only applies on rare surprising minutes
                 self.lam[term] = new
                 # a spike mustn't teach the word that spikes are normal: cap what one minute can add
                 dev = min(abs(x - mu), 3 * math.sqrt(max(mu, 1)))
-                self.var[term] = (1 - a) * self.var.get(term, 0.0) + a * dev * dev
+                vr = vrate[j]
+                self.var[term] = (1 - vr) * self.var.get(term, 0.0) + vr * dev * dev
+        cx, cmu, cvar = list(cx), list(cmu), list(cvar)
 
         new_flags = []
         if not self.warming_up and cand:
-            p = surprise(cx, cmu, cvar)
             order = np.argsort(p)
             ps = p[order]
             m = len(terms)
@@ -110,7 +132,7 @@ class SpikeDetector:
                 if n >= self.need and t not in self.flagged:
                     self.flagged.add(t)
                     mu = cmu[i]
-                    new_flags.append({"term": t, "count": cx[i], "baseline": round(mu, 2),
+                    new_flags.append({"term": t, "count": int(cx[i]), "baseline": round(float(mu), 2),
                                       "z": round((cx[i] - mu) / math.sqrt(max(cvar[i], mu) + 1), 1),
                                       "p": float(p[i]), "level": best})
         self.minutes += 1

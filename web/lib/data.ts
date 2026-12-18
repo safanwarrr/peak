@@ -76,7 +76,9 @@ function summarise(t: Document, pts: Point[]): TrendSummary {
   };
 }
 
-const visible = { hidden: { $ne: true }, title: { $nin: [null, ""] } };
+// the website shows only the "sure" stories (1% level); stories from before levels existed have none
+const visible = { hidden: { $ne: true }, title: { $nin: [null, ""] },
+  $or: [{ level: { $lte: 0.01 } }, { level: { $exists: false } }] };
 
 export async function getTrends(replay: boolean) {
   const status = await getStatus(replay);
@@ -120,7 +122,8 @@ export async function getTrend(replay: boolean, id: string): Promise<{ status: S
   if (!ObjectId.isValid(id)) return { status: null, trend: null };
   const status = await getStatus(replay);
   const db = await getDb(replay);
-  const t = await db.collection("trends").findOne({ _id: new ObjectId(id), ...visible });
+  // any explained story can be opened (an alert at the "more" level links here too), not just the listed ones
+  const t = await db.collection("trends").findOne({ _id: new ObjectId(id), hidden: { $ne: true }, title: { $nin: [null, ""] } });
   if (!t || !status) return { status, trend: null };
   const now = new Date(status.now);
   const start = new Date(t.created_at).getTime() - 45 * MIN;

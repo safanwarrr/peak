@@ -141,8 +141,21 @@ def varied_sample(db, emb, trend_id, k):
     return [cands[i] for i in picked]
 
 
+WEBSITE_LEVEL = 0.01   # the website shows only the "sure" stories
+
+
+def wanted_level():
+    """The loosest sensitivity anyone has chosen: flags looser than that would only cost AI calls."""
+    from db import get_db
+    levels = [s.get("sensitivity", WEBSITE_LEVEL) for s in get_db().telegram_subscribers.find({}, {"sensitivity": 1})]
+    return max([WEBSITE_LEVEL] + levels)
+
+
 def handle_flag(db, emb, explainer, flag, recent, minute, on_placed=None):
     term = flag["term"]
+    if flag.get("level", 0) > wanted_level():
+        print(f"[trends] '{term}' passed only at the {flag['level']:.0%} level, which nobody has chosen: skipped")
+        return None
     # junk check first, with no AI: bots, copy-paste runs and scheduled posts never reach the explainer
     feats = junk.features(window_posts(term, recent, minute), junk.clock_hours(db, term, minute))
     verdict = judge(db).verdict(feats)
