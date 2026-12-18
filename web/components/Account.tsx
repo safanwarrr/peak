@@ -195,7 +195,7 @@ function Chips({ items, remove }: { items: string[]; remove: (i: number) => void
 
 function Topics({ topics, change }: { topics: { text: string }[]; change: (b: object) => Promise<string | null> }) {
   return (
-    <Card step="03" title="Your topics" about="Only get stories on these. Peak matches by meaning, not exact words, and learns from your 'Not my beat' taps.">
+    <Card step="03" title="Your topics" about="Only get stories on these. Peak matches by meaning, not exact words, and learns from your 'Useful' and 'Not my beat' taps.">
       {topics.length ? <Chips items={topics.map((t) => t.text)} remove={(i) => change({ removeTopic: i })} />
         : <p className="text-sm text-muted">No topics yet, so you get every story.</p>}
       <AddBox placeholder="e.g. UK politics, Premier League, climate" button="Add" onAdd={(v) => change({ addTopic: v })} />

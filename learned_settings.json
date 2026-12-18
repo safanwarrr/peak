@@ -10,5 +10,7 @@
   0.1,
   0.25
  ],
- "mode": "slow_var"
+ "mode": "slow_var",
+ "topic_cut": 0.45,
+ "topic_cut_note": "starting cut-off for reranker topic matching: middle of the best-F1 plateau on experiments/rerank_test.py (8 stories x 14 topics); each journalist's own cut is then learned from their taps (logistic regression)"
 }

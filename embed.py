@@ -1,5 +1,6 @@
 """Turns text into vectors (lists of numbers that capture meaning).
 Uses Voyage AI if a key works; otherwise falls back to a local model, automatically."""
+from pymongo.errors import BulkWriteError
 import threading
 import time
 import config
@@ -50,12 +51,19 @@ class Embedder:
         import hashlib
         keys = [hashlib.sha1(f"{self.provider}|{t}".encode()).hexdigest() for t in texts]
         found = {d["_id"]: d["v"] for d in self.cache.find({"_id": {"$in": keys}})}
-        missing = [i for i, k in enumerate(keys) if k not in found]
+        first = {}
+        for i, k in enumerate(keys):
+            if k not in found:
+                first.setdefault(k, i)     # the same text twice in one batch is embedded (and saved) once
+        missing = list(first.values())
         if missing:
             provider = self.provider
             new = self._embed([texts[i] for i in missing])
             if self.provider == provider:   # don't save vectors from a model we switched away from mid-call
-                self.cache.insert_many([{"_id": keys[i], "v": v} for i, v in zip(missing, new)], ordered=False)
+                try:
+                    self.cache.insert_many([{"_id": keys[i], "v": v} for i, v in zip(missing, new)], ordered=False)
+                except BulkWriteError:     # another thread saved some of them first: fine
+                    pass
             for i, v in zip(missing, new):
                 found[keys[i]] = v
         return [found[k] for k in keys]

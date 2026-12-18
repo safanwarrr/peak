@@ -6,7 +6,7 @@ its briefing. Their account page (website) holds their settings, which this bot 
   topics         only stories about their topics (beats.py, matched by meaning), learning from their feedback
   outlets        their own outlets, added to "who's covered it yet"
   buttons on every alert: Useful / Not a story / Not my beat. "Not a story" and "Useful" train the junk
-  filter (junk.py); "Useful" and "Not my beat" train that journalist's topics (Rocchio).
+  filter (junk.py); "Useful" and "Not my beat" teach that journalist's own topic cut-off (logistic regression).
 
 People who just tap Start without an account get every "sure" story.
 
@@ -26,6 +26,7 @@ from bson import ObjectId
 
 import config
 import newsrooms
+from beats import learn_cut
 from db import get_db
 
 API = "https://api.telegram.org/bot{token}/{method}"
@@ -177,9 +178,9 @@ class Bot:
                         t["model"] = self.beats.emb.provider if t["vec"] else None
                 self.save_topics(user["_id"], topics)
             return {"user_id": user["_id"], "sensitivity": st.get("sensitivity", DEFAULT_SENSITIVITY),
-                    "beats": topics, "outlets": st.get("outlets", [])}
+                    "beats": topics, "outlets": st.get("outlets", []), "topic_cut": user.get("topic_cut")}
         return {"user_id": None, "sensitivity": sub.get("sensitivity", DEFAULT_SENSITIVITY),
-                "beats": sub.get("beats", []), "outlets": sub.get("outlets", [])}
+                "beats": sub.get("beats", []), "outlets": sub.get("outlets", []), "topic_cut": sub.get("topic_cut")}
 
     def save_topics(self, user_id, topics):
         # match by text, so a topic removed on the website meanwhile isn't brought back
@@ -217,18 +218,16 @@ class Bot:
         self.main.feedback.update_one({"trend_id": t["_id"], "chat": chat},
                                       {"$set": {"kind": names[kind], "at": datetime.now(timezone.utc), "title": t.get("title"),
                                                 "features": (t.get("junk_check") or {}).get("features")}}, upsert=True)
-        beats = sub.get("beats", [])
-        if beats and kind in ("useful", "notbeat") and self.beats:
-            vec = self.beats.story_vector(d, t)
-            i = self.beats.match(beats, t, vec) if kind == "useful" else (t.get("_beat_for", {}).get(str(chat)))
-            if i is None and kind == "notbeat":
-                i = 0 if len(beats) == 1 else None
-            if i is not None and i < len(beats) and vec is not None:
-                beats[i] = self.beats.feedback(beats[i], vec, kind == "useful")
-                if sub.get("user_id"):
-                    self.save_topics(sub["user_id"], beats)
-                else:
-                    self.subs.update_one({"_id": chat}, {"$set": {"beats": beats}})
+        # a tap on an alert sent because of a topic teaches this journalist's own topic cut-off
+        why = (t.get("_beat_for") or {}).get(str(chat))
+        if kind in ("useful", "notbeat") and isinstance(why, dict) and why.get("score") is not None:
+            col, key = (self.main.users, sub["user_id"]) if sub.get("user_id") else (self.subs, chat)
+            col.update_one({"_id": key}, {"$push": {"topic_labels": {"$each": [
+                {"score": why["score"], "y": int(kind == "useful"), "trend_id": t["_id"]}], "$slice": -200}}})
+            labels = [(x["score"], x["y"]) for x in (col.find_one({"_id": key}, {"topic_labels": 1}) or {}).get("topic_labels", [])]
+            cut = learn_cut(labels)
+            col.update_one({"_id": key}, {"$set": {"topic_cut": cut}})
+            print(f"[alerts] topic cut-off for this journalist now {cut:.2f} (from {len(labels)} taps)")
         print(f"[alerts] feedback: {names[kind]} on '{t.get('title')}'")
 
     # ---------- sending ----------
@@ -271,7 +270,7 @@ class Bot:
     def send(self, t):
         cov = newsrooms.coverage(self.db, t)
         level = t.get("level", DEFAULT_SENSITIVITY)
-        vec = recent = None
+        vec = None
         sent, skipped = 0, []
         beat_for = {}
         for sub in self.subs.find({}):
@@ -284,13 +283,12 @@ class Bot:
             if beats:
                 if self.beats and vec is None:
                     vec = self.beats.story_vector(self.db, t)
-                    recent = [v for v in (self.beats.story_vector(self.db, o) for o in self.db.trends.find(
-                        {"_id": {"$ne": t["_id"]}, "hidden": False}).sort("created_at", -1).limit(40)) if v is not None]
-                i = self.beats.match(beats, t, vec, recent or ()) if self.beats else None
+                i, score = self.beats.match(beats, t, db=self.db, cut=s["topic_cut"], story_vec=vec) if self.beats else (None, None)
                 if i is None:
                     skipped.append("not their beat")
                     continue
-                beat_text, beat_for[str(s["_id"])] = beats[i]["text"], i
+                beat_text = beats[i]["text"]
+                beat_for[str(s["_id"])] = {"i": i, "text": beat_text, "score": score}
             if self.say(s["_id"], self.message(t, cov, s, beat_text), reply_markup=self.buttons(t, bool(beats))):
                 sent += 1
         if beat_for:

@@ -55,7 +55,10 @@ VOYAGE_MODEL = "voyage-3.5-lite"
 VOYAGE_DIM = 1024
 LOCAL_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 LOCAL_DIM = 384
-VOYAGE_MAX_CALLS_PER_MIN = 3    # free tier without a card on file
+# free tier: 3 a minute without a card on file; with a card (still free within the allowance) set
+# VOYAGE_CALLS_PER_MIN=300 in .env
+VOYAGE_MAX_CALLS_PER_MIN = int(os.getenv("VOYAGE_CALLS_PER_MIN", "3"))
+VOYAGE_RERANK_MODEL = "rerank-2.5-lite"
 POSTS_PER_TREND = 30            # recent posts embedded for each flagged term
 MERGE_SHARE = 0.5               # merge if more than this share of posts point at one live trend
 SAMPLE_POSTS = 15               # varied posts sent to the explainer
