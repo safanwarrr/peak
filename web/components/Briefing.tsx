@@ -8,6 +8,12 @@ import TrendChart from "./TrendChart";
 import { CategoryTag, LiveBadge, Logo, StateChip, usePoll, useReplay } from "./ui";
 
 const OUTLET_COUNT = 18;
+const ADVICE: Record<TrendDetail["state"], { head: string; text: string; cls: string }> = {
+  Growing: { head: "Still growing", text: "More people are posting about it every minute. If it's on your beat, now is the time.", cls: "bg-signal-soft" },
+  Steady: { head: "Holding steady", text: "Still busy, but no longer speeding up.", cls: "bg-calm-soft" },
+  Slowing: { head: "Slowing down", text: "Fewer posts each minute. Most people have seen it already, so a new angle will do better than a repeat.", cls: "bg-line/60" },
+  Over: { head: "Over", text: "Posting is back near its normal level.", cls: "bg-line/60" },
+};
 const WATCHED = "Reuters, AP, the Guardian, Sky News, Channel 4 News, ITV News, The Times, The Independent, FT, The Telegraph, Politico Europe, The Economist, NYT, Washington Post, CNN, NPR, Bloomberg and Al Jazeera";
 
 type Data = { status: Status | null; trend: TrendDetail | null };
@@ -18,8 +24,7 @@ function briefingText(t: TrendDetail, now: string) {
     t.oneLine,
     "",
     `Spotted by Peak at ${hm(t.since)} (London). Now ${t.perMin} posts/min, ${times(t.perMin, t.normal)} its normal level; ${t.total} posts so far.`,
-    t.peakedAt ? `Peaked at ${hm(t.peakedAt)}.`
-      : t.forecast ? `Expected to peak around ${hm(t.forecast.at)} (${hm(t.forecast.lo)}–${hm(t.forecast.hi)}).` : "",
+    `${ADVICE[t.state].head}${t.change !== null ? ` (${t.change >= 0 ? "+" : ""}${t.change}% in the last 5 min)` : ""}.${t.peakedAt ? ` Busiest at ${hm(t.peakedAt)}.` : ""}`,
     t.coverage ? (t.coverage.length
       ? `Already posted by: ${t.coverage.map((c) => `${c.outlet} (${hm(c.time)})`).join(", ")}.`
       : `Not yet posted by any of the ${OUTLET_COUNT} news outlets Peak watches on Bluesky.`) : "",
@@ -65,11 +70,10 @@ export default function Briefing() {
 
             {t.series.some((p) => p.n > 0) && <div className="mt-8 rounded-3xl border border-line bg-card p-5 pt-9 md:p-6 md:pt-10">
               <TrendChart id={t.id} series={t.series} normal={t.normal} since={t.since} now={status.now}
-                forecast={t.forecast} peakedAt={t.peakedAt} height={200} />
+                peakedAt={t.peakedAt} height={200} />
               <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
                 <span className="flex items-center gap-1.5"><i className="h-0.5 w-4 bg-signal" /> posts per minute</span>
                 <span className="flex items-center gap-1.5"><i className="h-0 w-4 border-t border-dashed border-faint" /> normal level</span>
-                {t.forecast && <span className="flex items-center gap-1.5"><i className="h-3 w-4 bg-calm/15" /> predicted peak window</span>}
               </div>
             </div>}
 
@@ -78,9 +82,7 @@ export default function Briefing() {
                 ["Right now", `${t.perMin}/min`],
                 ["Vs normal", times(t.perMin, t.normal)],
                 ["Posts so far", compact(t.total)],
-                t.peakedAt
-                  ? ["Peaked", hm(t.peakedAt)]
-                  : t.forecast ? ["Peak expected", `~${hm(t.forecast.at)}`] : ["Peak expected", "…"],
+                ["Last 5 min", t.change === null ? "–" : `${t.change >= 0 ? "+" : ""}${t.change}%`],
               ].map(([k, v]) => (
                 <div key={k} className="rounded-2xl border border-line bg-card px-4 py-3">
                   <p className="text-[11px] uppercase tracking-wider text-muted">{k}</p>
@@ -89,14 +91,11 @@ export default function Briefing() {
               ))}
             </div>
 
-            {t.forecast && t.state !== "Peaked" && (
-              <div className="mt-4 rounded-2xl bg-calm-soft px-5 py-4 text-[15px]">
-                <b>What to expect:</b> busiest around <b className="num">{hm(t.forecast.at)}</b>
-                {" "}(between <span className="num">{hm(t.forecast.lo)}</span> and <span className="num">{hm(t.forecast.hi)}</span>
-                {minutesBetween(status.now, t.forecast.at) > 0 && <>, about <span className="num">{minutesBetween(status.now, t.forecast.at)}</span> min from now</>}),
-                {" "}with roughly <span className="num">{compact(t.forecast.moreLo)}–{compact(t.forecast.moreHi)}</span> more posts to come.
-              </div>
-            )}
+            <div className={`mt-4 rounded-2xl px-5 py-4 text-[15px] ${ADVICE[t.state].cls}`}>
+              <b>{ADVICE[t.state].head}{t.change !== null && <span className="num"> ({t.change >= 0 ? "+" : ""}{t.change}% in the last 5 min)</span>}.</b>
+              {" "}{ADVICE[t.state].text}
+              {t.peakedAt && <> Busiest at <b className="num">{hm(t.peakedAt)}</b>.</>}
+            </div>
 
             {t.coverage && (
               <section className="mt-8">

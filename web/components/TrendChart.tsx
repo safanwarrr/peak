@@ -1,4 +1,4 @@
-import type { Forecast, Point } from "@/lib/types";
+import type { Point } from "@/lib/types";
 import { hm } from "@/lib/format";
 
 type Props = {
@@ -6,7 +6,6 @@ type Props = {
   normal: number;
   since: string;
   now: string;
-  forecast: Forecast | null;
   peakedAt?: string | null;
   height?: number;
   labels?: boolean;
@@ -23,11 +22,11 @@ function smooth(xs: number[]) {
   });
 }
 
-export default function TrendChart({ series, normal, since, now, forecast, peakedAt, height = 140, labels = true, id }: Props) {
+export default function TrendChart({ series, normal, since, now, peakedAt, height = 140, labels = true, id }: Props) {
   if (!series.length) return <div style={{ height }} />;
   const t0 = new Date(series[0].t).getTime();
   const tNow = new Date(now).getTime();
-  const tEnd = Math.max(tNow, forecast ? new Date(forecast.hi).getTime() + 3 * 60_000 : 0, new Date(series.at(-1)!.t).getTime());
+  const tEnd = Math.max(tNow, new Date(series.at(-1)!.t).getTime());
   const x = (t: number) => ((t - t0) / Math.max(1, tEnd - t0)) * W;
   const ys = smooth(series.map((p) => p.n));
   const top = Math.max(...ys, normal * 2, 4) * 1.15;
@@ -52,15 +51,6 @@ export default function TrendChart({ series, normal, since, now, forecast, peake
               <stop offset="100%" stopColor="var(--color-signal)" stopOpacity="0" />
             </linearGradient>
           </defs>
-          {forecast && (
-            <rect x={x(new Date(forecast.lo).getTime())} y={0} height={H}
-              width={Math.max(4, x(new Date(forecast.hi).getTime()) - x(new Date(forecast.lo).getTime()))}
-              fill="var(--color-calm)" opacity="0.1" />
-          )}
-          {forecast && (
-            <line x1={x(new Date(forecast.at).getTime())} x2={x(new Date(forecast.at).getTime())} y1={0} y2={H}
-              stroke="var(--color-calm)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-          )}
           <line x1={0} x2={W} y1={y(normal)} y2={y(normal)} stroke="var(--color-faint)" strokeWidth="1"
             strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
           <line x1={flagX} x2={flagX} y1={0} y2={H} stroke="var(--color-ink)" strokeOpacity="0.35" strokeWidth="1"
@@ -78,7 +68,7 @@ export default function TrendChart({ series, normal, since, now, forecast, peake
         )}
         {labels && peakX !== null && Math.abs(peakX - flagX) > 120 && (
           <span className="num absolute top-0 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded bg-card px-1 pb-1 text-[11px] font-semibold"
-            style={{ left: pct(peakX, W) }}>peaked {hm(peakedAt!)}</span>
+            style={{ left: pct(peakX, W) }}>busiest {hm(peakedAt!)}</span>
         )}
         <span className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-signal ring-2 ring-card pulse"
           style={{ left: pct(nx, W), top: pct(ny, H) }} />
@@ -86,13 +76,7 @@ export default function TrendChart({ series, normal, since, now, forecast, peake
       {labels && (
         <div className="num relative mt-2 h-4 text-[11px] text-muted">
           <span className="absolute left-0">{hm(series[0].t)}</span>
-          {forecast ? (
-            <span className="absolute -translate-x-1/2 whitespace-nowrap text-calm" style={{ left: pct(x(new Date(forecast.at).getTime()), W) }}>
-              peak ~{hm(forecast.at)}
-            </span>
-          ) : (
-            <span className="absolute right-0">{hm(now)}</span>
-          )}
+          <span className="absolute right-0">{hm(now)}</span>
         </div>
       )}
     </div>

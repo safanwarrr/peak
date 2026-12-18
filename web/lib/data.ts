@@ -36,26 +36,30 @@ function summarise(t: Document, pts: Point[]): TrendSummary {
   const resolved = t.status === "resolved";
   const created = new Date(t.created_at).getTime();
   const last3 = pts.slice(-3).map((p) => p.n);
-  const fit = t.fit;
-  const fading = !resolved && t.status_label === "Fading";
-  // busiest minute so far (3-minute average), used once the story is past its peak
-  const sm = pts.map((_, i) => pts.slice(Math.max(0, i - 1), i + 2).reduce((a, p) => a + p.n, 0));
+  // busiest minute so far (3-minute average)
+  const sm = pts.map((_, i) => pts.slice(Math.max(0, i - 1), i + 2).reduce((a, p) => a + p.n, 0) / 3);
   let best = -1;
   pts.forEach((p, i) => { if (new Date(p.t).getTime() >= created && (best < 0 || sm[i] > sm[best])) best = i; });
-  const observedPeak = best >= 0 ? pts[best].t : null;
-  const forecast = !resolved && !fading && fit?.t0_at ? {
-    at: iso(fit.t0_at)!, lo: iso(fit.t0_lo_at)!, hi: iso(fit.t0_hi_at)!, confident: !!fit.confident,
-    moreLo: Math.max(0, Math.round(fit.K_lo - fit.so_far)), moreHi: Math.max(0, Math.round(fit.K_hi - fit.so_far)),
-  } : null;
+  const busiest = best >= 0 ? sm[best] : 0;
+  // momentum: the last 5 minutes against the 5 before, straight from the post counts (no prediction)
+  const avg = (a: Point[]) => a.reduce((s, p) => s + p.n, 0) / Math.max(1, a.length);
+  const last5 = avg(pts.slice(-5)), prev5 = avg(pts.slice(-10, -5));
+  const normal = t.baseline_per_min ?? t.flag?.baseline ?? 0;
+  const change = prev5 > 0 ? Math.round((last5 / prev5 - 1) * 100) : null;
+  const state: TrendSummary["state"] =
+    resolved || last5 <= Math.max(1.5 * normal, 0.25 * busiest) ? "Over"
+    : change !== null && change >= 15 && last5 >= 0.8 * busiest ? "Growing"
+    : (change !== null && change <= -15) || last5 < 0.6 * busiest ? "Slowing"
+    : "Steady";
   return {
     id: String(t._id), title: t.title, oneLine: (t.one_line ?? "").replaceAll("—", ", "),
     category: t.category ?? "other",
-    state: resolved ? "Peaked" : (t.status_label ?? "New"),
-    since: iso(t.created_at)!, peakedAt: resolved ? iso(t.score?.actual_peak) : fading ? observedPeak : null,
+    state, change,
+    since: iso(t.created_at)!, peakedAt: (state === "Slowing" || state === "Over") && best >= 0 ? pts[best].t : null,
     words: t.terms ?? [], perMin: last3.length ? Math.round(last3.reduce((a, b) => a + b, 0) / last3.length) : 0,
-    normal: Math.round((t.baseline_per_min ?? t.flag?.baseline ?? 0) * 10) / 10,
+    normal: Math.round(normal * 10) / 10,
     total: pts.filter((p) => new Date(p.t).getTime() >= created).reduce((a, p) => a + p.n, 0),
-    forecast, series: pts,
+    series: pts,
     coverage: Array.isArray(t.coverage)
       ? t.coverage.map((c: { outlet: string; time: Date; text: string; url: string }) =>
           ({ outlet: c.outlet, time: iso(c.time)!, text: c.text, url: c.url }))
@@ -80,7 +84,7 @@ export async function getTrends(replay: boolean) {
     Math.min(90, Math.max(40, Math.ceil((now.getTime() - new Date(t.created_at).getTime()) / MIN) + 30));
   const trends = await Promise.all(docs.map(async (t) =>
     summarise(t, await series(replay, t.terms ?? [], now, winMin(t as unknown as { created_at: Date })))));
-  const order = { Rising: 0, New: 1, Peaking: 2, Fading: 3, Peaked: 4 } as Record<string, number>;
+  const order = { Growing: 0, Steady: 1, Slowing: 2, Over: 3 } as Record<string, number>;
   trends.sort((a, b) => order[a.state] - order[b.state] || b.since.localeCompare(a.since));
   return { status, trends };
 }

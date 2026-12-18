@@ -7,10 +7,12 @@ import { CategoryTag, LiveBadge, Logo, StateChip, usePoll, useReplay } from "./u
 
 type Data = { status: Status | null; trends: TrendSummary[] };
 
-function Expect({ t }: { t: TrendSummary }) {
-  if (t.peakedAt) return <>Peaked at <b className="num">{hm(t.peakedAt)}</b></>;
-  if (t.forecast) return <>Peak expected <b className="num text-calm">~{hm(t.forecast.at)}</b> <span className="num text-muted">({hm(t.forecast.lo)}–{hm(t.forecast.hi)})</span></>;
-  return <span className="text-muted">Working out when it peaks…</span>;
+export function Momentum({ t }: { t: TrendSummary }) {
+  const pct = t.change === null ? null : Math.abs(t.change);
+  if (t.state === "Growing") return <>Up <b className="num text-signal">{pct}%</b> in the last 5 min</>;
+  if (t.state === "Steady") return <>Holding steady</>;
+  if (t.state === "Slowing") return <>Slowing down{t.peakedAt && <> · busiest at <b className="num">{hm(t.peakedAt)}</b></>}</>;
+  return <span className="text-muted">Over{t.peakedAt && <> · was busiest at <span className="num">{hm(t.peakedAt)}</span></>}</span>;
 }
 
 function Card({ t, now, replay, big = false, i }: { t: TrendSummary; now: string; replay: boolean; big?: boolean; i: number }) {
@@ -32,10 +34,10 @@ function Card({ t, now, replay, big = false, i }: { t: TrendSummary; now: string
       <p className={`mt-2 text-muted ${big ? "max-w-2xl text-base md:text-lg" : "line-clamp-2 text-sm"}`}>{t.oneLine}</p>
       {t.series.some((p) => p.n > 0) && <div className={big ? "mt-9" : "mt-5"}>
         <TrendChart id={t.id} series={t.series} normal={t.normal} since={t.since} now={now}
-          forecast={t.forecast} peakedAt={t.peakedAt} height={big ? 170 : 90} labels={big} />
+          peakedAt={t.peakedAt} height={big ? 170 : 90} labels={big} />
       </div>}
       <div className="mt-4 flex flex-wrap items-end justify-between gap-3 border-t border-line pt-4 text-sm">
-        <span><Expect t={t} /></span>
+        <span><Momentum t={t} /></span>
         {t.series.some((p) => p.n > 0) && <span className="num text-muted">
           <b className="text-ink">{t.perMin}</b>/min · {times(t.perMin, t.normal)} normal · {compact(t.total)} posts
         </span>}
@@ -66,8 +68,8 @@ export default function Home() {
   const replay = useReplay();
   const { data, error } = usePoll<Data>(withReplay("/api/trends", replay));
   const status = data?.status ?? null;
-  const live = data?.trends.filter((t) => t.state !== "Peaked") ?? [];
-  const done = data?.trends.filter((t) => t.state === "Peaked") ?? [];
+  const live = data?.trends.filter((t) => t.state !== "Over") ?? [];
+  const done = data?.trends.filter((t) => t.state === "Over") ?? [];
 
   return (
     <main className="flex-1">

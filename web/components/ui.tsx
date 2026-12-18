@@ -31,11 +31,10 @@ export function useReplay() {
 }
 
 const STATE: Record<TrendSummary["state"], { label: string; cls: string; arrow: string }> = {
-  New: { label: "Just spotted", cls: "bg-signal text-white", arrow: "●" },
-  Rising: { label: "Rising", cls: "bg-signal text-white", arrow: "↑" },
-  Peaking: { label: "Peaking", cls: "bg-ink text-white", arrow: "▲" },
-  Fading: { label: "Fading", cls: "bg-line text-ink", arrow: "↓" },
-  Peaked: { label: "Peaked", cls: "bg-line text-muted", arrow: "✓" },
+  Growing: { label: "Still growing", cls: "bg-signal text-white", arrow: "↑" },
+  Steady: { label: "Holding steady", cls: "bg-ink text-white", arrow: "→" },
+  Slowing: { label: "Slowing down", cls: "bg-line text-ink", arrow: "↓" },
+  Over: { label: "Over", cls: "bg-line text-muted", arrow: "✓" },
 };
 
 export function StateChip({ state }: { state: TrendSummary["state"] }) {
