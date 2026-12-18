@@ -7,7 +7,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export const metadata: Metadata = {
   title: "Peak: know what's breaking before it peaks",
-  description: "Peak reads every English post on Bluesky live, spots stories as they start rising, explains them in one line and predicts when they'll peak.",
+  description: "Peak reads every English post on Bluesky live, spots stories as they start rising, explains them in one line and tells you if they're still growing.",
 };
 
 export const viewport: Viewport = { themeColor: "#f4f1ea" };
