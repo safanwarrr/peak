@@ -22,8 +22,11 @@ Rule: every feature must help the journalist do their job. No self-promotion fea
    story's usual wobble, instead of the fixed ±15% over 5 minutes.
    Journalists can add their own outlets to "Who's covered it yet" (e.g. their local paper or a rival),
    on top of the 18 watched by default.
-2. Bot and spam filter: drop weather bots (iembot, forecast discussions) and copy-paste runs.
-   Needed for 1, and it doubles as the "possible coordinated campaign" warning.
+2. Bot and spam filter, no AI needed: a story is junk if half its posts are near-copies, 3 accounts write
+   most of it, or it bursts at the same minute past the hour as earlier hours. Tested on the surprise
+   rule's 59 flags: removed 41, all genuine junk (weather bots, a copy-pasted shop advert, scheduled
+   forecasts); kept 18, about 14 real stories (experiments/junk_test.py). Runs before the AI, so the
+   AI's 100-a-day allowance goes on real stories. Doubles as the "possible coordinated campaign" warning.
 3. First source: the earliest post that started the story, top of the briefing.
 4. Follow your beat: pick topics, only get alerts for matching stories (MongoDB Vector Search).
 5. QR code so judges can join the bot on their phones during the demo.
