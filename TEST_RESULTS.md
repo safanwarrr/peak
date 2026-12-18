@@ -183,7 +183,7 @@ Results: ✅ pass · ❌ fail · ⚠️ works but with a weakness · ⏭️ not 
 4. **Self-tagged porn**: count #nsfw / #porn hashtags as NSFW, not only Bluesky's labels. That would have hidden all 8 of today's flags without an AI call. Better: a **Naive Bayes classifier** that learns adult words and hashtags from the posts Bluesky has already labelled (free training data from the stream), so new tags are caught too. Runs locally, free.
 5. **Coverage matching**: require 2 story words, or weight words by how rare they are (**TF-IDF / BM25**), or use the reranker. That fixes "Politico Europe posted it". Chosen: **BM25** shortlists likely outlet posts, then the **cross-encoder reranker** (already used for topics) confirms each against the story's one-line summary. Scores are cached so each outlet post is checked once. Stories are rare, so this stays inside the free Voyage limit. The cut-off is chosen on labelled examples.
 6. **Topic learning**: count one lesson per story per journalist (fixes the 6-taps bug). A repeat tap replaces the earlier answer, so a change of mind still counts. Plain bug fix, no algorithm needed.
-7. **Rising-words strip**: only show words that passed a level, or hide it.
+7. **Rising-words strip**: only show words that passed the surprise test (**Benjamini–Hochberg**, at the loosest 25% level), ranked by **IDF** so filler words like "upon" sink. If none pass, show "All quiet".
 
 ## 5. Other improvements (not accuracy)
 
