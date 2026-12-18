@@ -90,7 +90,7 @@ export default function Home() {
         </h1>
         <p className="mt-5 max-w-2xl text-lg text-muted">
           Peak reads every English post on Bluesky as it&apos;s written, spots stories the moment they start rising,
-          explains each in one line, and tells you if itexplains each in one line, and predicts when it&apos;ll peak.apos;s still growing.
+          explains each in one line, and tells you if it&apos;s still growing.
         </p>
       </section>
 
