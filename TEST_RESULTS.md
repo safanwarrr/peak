@@ -215,3 +215,23 @@ Results: ✅ pass · ❌ fail · ⚠️ works but with a weakness · ⏭️ not 
 **Caveats:** these are bare headlines, while Peak scores its own one-line AI summary, which usually says more. The labels are mine.
 **Improvement (named method):** the cut-off is one number for every topic, but broad topics ("natural disasters", "public health") score higher on everything. **Per-topic calibration** (Platt scaling per topic, from taps) or a slightly stricter start (0.48) would halve the wrong alerts and cost 2 of 26 catches. Each journalist's own cut-off already moves with their taps once they have 5 of each kind.
 **Chosen:** **background normalisation**. When a topic is added, score it once against about 100 recent unrelated headlines (1 Voyage call), and only match stories that score unusually high for that topic (z-score / empirical p-value). Broad topics get a stricter bar from day one, and per-journalist **Platt scaling** fine-tunes it from taps.
+
+## 7. Fixes built (Fri 18 Dec evening): what each scored
+
+All tested on recordings (14, 15 and 18 Dec), with the method's settings chosen fairly (leave-one-out or another day).
+
+| Fix | Method | Result | Status |
+|---|---|---|---|
+| Junk filter | Logistic regression on 97 labelled flags, new clues: a news link shared by many accounts, hashtag stuffing. Hide only if P(junk) > 0.9, "possible bots" warning above 0.75 | Real stories kept 10/10 (was 5/10, Alex Pretti was binned); junk removed 66/87 (was 78/87; most of the rest is porn spam, hidden by the next fix) | **On** |
+| Adult content | Naive Bayes learned from posts Bluesky labelled adult (15 Dec), tested on 18 Dec | All 9 porn-spam flags hidden (81-100% of their posts); real stories 0-2%; 0.6% of ordinary posts wrongly marked. Hidden before any AI call | **On** |
+| Slow stories | Quasi-Poisson CUSUM on each word's share of posts + Bayesian online changepoint check + hour-of-day baseline | 18 Dec: House of Lords plan (from 09:23), Japan quake, Cuba, Zelda film, Martinez hire; 15 Dec: Pretti, edit button. Still noisy: Friday-only words ("happy friday", #letterboxdfriday) until a week is learned, so slow stories go to "More" (10%) followers only | **On (10% level)** |
+| Stories split across words | PMI word graph + Louvain communities + group test | 173 groups a day, mostly spam; with sample splitting 33 a day and it lost the quake | **Off** (the slow detector catches the quake) |
+| Coverage ("who reported it") | BM25, and BM25 + reranker, vs the old word rule, 24 labelled pairs | Old rule 20/24, 5 wrong; BM25 19/24, 8 wrong; BM25 + reranker 19/24, 5 wrong and costs Voyage calls | **Kept old rule** (its worst mistake, the weather-bot story, is now hidden by the junk filter) |
+| Topics | Background normalisation (robust z-score against 100 unrelated headlines) | AUC 0.974 vs 0.985 raw; 18 caught 9 wrong vs 21 caught 8 wrong | **Kept raw score** + each journalist's own cut |
+| Rising strip | Only words passing Benjamini-Hochberg this minute, rarest first, clock bots left out | "All quiet" 85% of minutes on 18 Dec; clock bots gone after their first 2 hours | **On** |
+| Saved stories | Re-judged whenever the junk filter re-learns (hidden, never deleted) | The 2 weather-bot stories on the site are now hidden | **On** |
+| Alerts, accounts, website | See sections 4-5 | Alerts sim 29/29; 31 account checks; tsc, eslint and build clean | **On** |
+
+End-to-end check: 4 hours of 18 Dec replayed through the whole worker (phone alerts off): junk, adult and slow-rise paths all ran; no errors.
+
+**Needs you:** restart live Peak (Ctrl+C, then `./run.sh`) so the Python changes take effect.
