@@ -39,6 +39,14 @@ def groq():
     return ""
 
 
+def telegram():
+    import alerts
+    me = alerts.call("getMe")
+    if not me:
+        raise RuntimeError("the bot key in .env (TELEGRAM_BOT_TOKEN) was refused: phone alerts would be off")
+    return f"@{me['username']}"
+
+
 def jetstream():
     import websockets
 
@@ -58,6 +66,8 @@ if __name__ == "__main__":
         ok &= check("Voyage AI (embeddings)", voyage, False)
     if not replay:
         ok &= check("Bluesky Jetstream", jetstream, True)
+    if config.TELEGRAM_BOT_TOKEN and not config.RECORD_ONLY:   # a key that's set but broken would silently stop alerts
+        ok &= check("Telegram (phone alerts)", telegram, True)
     if not ok:
         print("\nSomething required is unreachable. On venue wifi, try your phone's hotspot."
               + ("" if replay else " If only Bluesky is down, use: ./run.sh --replay <file>"))

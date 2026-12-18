@@ -92,3 +92,6 @@ REPLAY_AFTER_PEAK_MIN = 18  # keep normal replay speed until this long after the
                            # plays at the same speed as the rise (it's graded ~10-16 min after the peak)
 REPLAY_TURBO_SPEED = 180   # then race through the rest of the file
 REPLAY_MIN_COUNT_TO_STORE = 5   # replays save fewer rare words so the free cluster keeps up
+
+TELEGRAM_SENDS_PER_SEC = 25     # Telegram allows about 30 messages a second; a little under, to be safe
+LEASE_SECONDS = 90              # a crashed Peak's claim on the bot runs out after this long

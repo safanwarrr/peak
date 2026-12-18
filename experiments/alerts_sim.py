@@ -22,10 +22,12 @@ def code_for(email, mins=30):
     return c
 def start(chat, arg="", name="Test"):
     bot.on_message({"chat": {"id": chat, "first_name": name}, "text": f"/start {arg}".strip()})
+    main.telegram_subscribers.update_one({"_id": chat}, {"$set": {"demo": True}})   # replays only alert demo followers
 R = []
 def check(id_, cond, what): R.append((id_, "PASS" if cond else "FAIL", what)); print(id_, "PASS" if cond else "FAIL", what)
-if not U.find_one({"email": "t3@example.test"}):
-    U.insert_one({"email": "t3@example.test", "created_at": datetime.now(timezone.utc), "settings": {"sensitivity": 0.01, "topics": [], "outlets": []}})
+for e in ("t1@example.test", "t3@example.test"):
+  if not U.find_one({"email": e}):
+    U.insert_one({"email": e, "created_at": datetime.now(timezone.utc), "settings": {"sensitivity": 0.01, "topics": [], "outlets": []}})
 for c in (-101, -102, -103, -199): main.telegram_subscribers.delete_one({"_id": c})
 
 c1 = code_for("t1@example.test"); start(-101, c1, "Phone A")
@@ -64,14 +66,15 @@ try:
     check("N8", -101 in to and "BBC Newsnight" in to[-101]["text"], "own outlet named in alert")
     check("N1", -101 in to and all(k in to[-101]["text"] for k in ("RISING NOW", "The Archers", "Spotted by Peak")) and len(to[-101]["reply_markup"]["inline_keyboard"][1]) == 3, "alert layout and 3 buttons")
     check("N7/M8", -199 in to, "no-topic follower targeted; blocked chat didn't stop the loop")
+    check("N14", to[-101]["text"].startswith("▶️ <b>REPLAY</b>"), "replay alert labelled REPLAY")
     check("N2", to[-101]["reply_markup"]["inline_keyboard"][0][0]["url"].endswith(f"/t/{t['_id']}?replay=1"), "briefing link correct")
-    rep.trends.update_one({"_id": t["_id"]}, {"$set": {"level": 0.1}})
+    rep.trends.update_one({"_id": t["_id"]}, {"$set": {"level": 0.1}}); t["level"] = 0.1
     n0 = len(sent); bot.send(t); to2 = {p["chat_id"] for m, p in sent[n0:] if m == "sendMessage"}
     check("N3", not to2, "10%-level story not sent to followers on 'sure ones'")
     U.update_one({"email": "t3@example.test"}, {"$set": {"settings.sensitivity": 0.25}})
     n0 = len(sent); bot.send(t); to2 = {p["chat_id"] for m, p in sent[n0:] if m == "sendMessage"}
     check("N3b", to2 == {-101}, "follower on 'Everything' gets it")
-    rep.trends.update_one({"_id": t["_id"]}, {"$set": {"level": 0.01}})
+    rep.trends.update_one({"_id": t["_id"]}, {"$set": {"level": 0.01}}); t["level"] = 0.01
     # feedback buttons
     bot.send(t)
     for k in range(6):
@@ -79,6 +82,7 @@ try:
     u3 = U.find_one({"email": "t3@example.test"})
     check("O9/I2", main.feedback.count_documents({"trend_id": t["_id"], "chat": -101}) == 1, "6 taps -> 1 saved verdict")
     check("M6", any(m == "answerCallbackQuery" for m, p in sent) and "Thanks" in last(-101)[0], "tap answered with thank-you reply")
+    check("O-dup", len(u3.get("topic_labels", [])) == 1, f"6 taps on one story -> {len(u3.get('topic_labels', []))} topic lesson(s)")
     check("O7", u3.get("topic_cut") == 0.45, f"6 one-sided taps keep cut 0.45 (got {u3.get('topic_cut')})")
     bot.on_button({"id": "q", "data": "settings:old", "message": {"chat": {"id": -101}, "message_id": 5}})
     bot.on_button({"id": "q", "data": "useful:nonsense", "message": {"chat": {"id": -101}, "message_id": 5}}) if False else None
@@ -95,5 +99,7 @@ finally:
     main.feedback.delete_many({"chat": {"$lt": 0}})
     main.telegram_subscribers.delete_many({"_id": {"$lt": 0}})
     rep.trends.update_one({"_id": t["_id"]}, {"$unset": {"_beat_for": ""}, "$set": {"level": 0.01}})
+for e in ("t1@example.test", "t3@example.test"):
+    u = U.find_one({"email": e}); main.sessions.delete_many({"user_id": u["_id"]}); U.delete_one({"_id": u["_id"]})
 print("real followers restored:", main.telegram_subscribers.count_documents({"_id": {"$gt": 0}}))
 import json; json.dump(R, open("experiments/results/alerts_sim.json", "w"))

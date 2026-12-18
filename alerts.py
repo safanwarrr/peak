@@ -13,7 +13,9 @@ People who just tap Start without an account get every "sure" story.
 Two background threads, started by worker.py when TELEGRAM_BOT_TOKEN is set:
   - listen(): reads messages and button presses (live Peak only: one program may read the bot);
   - announce(): every few seconds, sends each new story to the journalists it suits.
-Subscribers, accounts and feedback live in the main database, so followers also get alerts during replays."""
+Subscribers, accounts and feedback live in the main database. Replays only alert followers marked demo
+(python alerts.py demo <chat id>), and say REPLAY. A database lease makes sure only one copy of Peak reads the
+bot and sends alerts, so nobody gets doubles."""
 import json
 import threading
 import time
@@ -43,8 +45,47 @@ THANKS = {"useful": "👍 Thanks! Peak will send you more stories like this.",
 COMMANDS = [("settings", "Change your alerts on the Peak website"), ("help", "What Peak does"), ("stop", "Stop alerts")]
 
 
-def call(method, **params):
-    """One Telegram Bot API request; returns its result, or None on failure (alerts must never stop Peak)."""
+class TokenBucket:
+    """Telegram allows about 30 messages a second: send at full speed until the tokens run out, then wait only
+    as long as needed (shared by every story, so two stories breaking at once still stay under the limit)."""
+
+    def __init__(self, rate=config.TELEGRAM_SENDS_PER_SEC, size=config.TELEGRAM_SENDS_PER_SEC):
+        self.rate, self.size, self.tokens, self.t = rate, size, size, time.monotonic()
+        self.lock = threading.Lock()
+
+    def take(self):
+        with self.lock:
+            now = time.monotonic()
+            self.tokens = min(self.size, self.tokens + (now - self.t) * self.rate)
+            self.t = now
+            wait = 0 if self.tokens >= 1 else (1 - self.tokens) / self.rate
+            self.tokens -= 1
+        if wait:
+            time.sleep(wait)
+
+
+SENDS = TokenBucket()
+HEALTH = {"fails": 0, "ok": True}   # refused calls in a row: after 3, the website shows "Alerts paused"
+
+
+def _health(ok):
+    was = HEALTH["ok"]
+    HEALTH["fails"] = 0 if ok else HEALTH["fails"] + 1
+    HEALTH["ok"] = ok or HEALTH["fails"] < 3
+    if HEALTH["ok"] != was:
+        print(f"[alerts] Telegram {'working again' if HEALTH['ok'] else 'refused 3 calls in a row: alerts paused'}")
+        try:
+            get_db().status.update_one({"_id": "alerts"}, {"$set": {"ok": HEALTH["ok"], "at": datetime.now(timezone.utc)}},
+                                       upsert=True)
+        except Exception:
+            pass
+
+
+def call(method, _tries=3, **params):
+    """One Telegram Bot API request; returns its result, or None on failure (alerts must never stop Peak).
+    If Telegram says "slow down" (429), waits the time it asks for and tries again."""
+    if method == "sendMessage":
+        SENDS.take()
     url = API.format(token=config.TELEGRAM_BOT_TOKEN, method=method)
     data = json.dumps(params).encode()
     req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
@@ -54,17 +95,53 @@ def call(method, **params):
             out = json.loads(r.read())
             if not out.get("ok"):
                 print(f"[alerts] {method} refused by Telegram: {out.get('description')}")
+            _health(bool(out.get("ok")))
             return out.get("result") if out.get("ok") else None
     except urllib.error.HTTPError as e:
         try:
-            why = json.loads(e.read()).get("description")
+            body = json.loads(e.read())
         except Exception:
-            why = e.code
-        print(f"[alerts] {method} refused by Telegram: {why}")
+            body = {}
+        if e.code == 429 and _tries > 1:
+            wait = (body.get("parameters") or {}).get("retry_after", 1)
+            print(f"[alerts] Telegram asked Peak to wait {wait}s before {method}")
+            time.sleep(wait)
+            return call(method, _tries=_tries - 1, **params)
+        print(f"[alerts] {method} refused by Telegram: {body.get('description', e.code)}")
+        # a blocked or deleted chat is that journalist's choice, not a broken bot
+        _health(e.code in (400, 403))
         return None
     except Exception as e:
         print(f"[alerts] {method} failed: {type(e).__name__}")
+        _health(False)
         return None
+
+
+class Lease:
+    """Leader election with a lease: only the copy of Peak holding this lock reads the bot or sends alerts.
+    The holder renews it every few seconds; if it crashes, the lock runs out after config.LEASE_SECONDS."""
+
+    def __init__(self, name):
+        import os, socket
+        self.name, self.me = name, f"{socket.gethostname()}:{os.getpid()}"
+        self.col = get_db().locks
+        self.warned = False
+
+    def hold(self):
+        now = datetime.now(timezone.utc)
+        from pymongo.errors import DuplicateKeyError
+        try:
+            got = self.col.find_one_and_update(
+                {"_id": self.name, "$or": [{"owner": self.me}, {"expires": {"$lt": now}}]},
+                {"$set": {"owner": self.me, "expires": now + timedelta(seconds=config.LEASE_SECONDS)}}, upsert=True)
+            ok = True
+        except DuplicateKeyError:   # someone else holds it and it hasn't run out
+            ok = False
+        if not ok and not self.warned:
+            other = (self.col.find_one({"_id": self.name}) or {}).get("owner")
+            print(f"[alerts] another copy of Peak ({other}) is already sending alerts: this one won't, to avoid doubles")
+        self.warned = not ok
+        return ok
 
 
 def escape(s):
@@ -76,6 +153,7 @@ class Bot:
         self.db, self.replay = db, replay
         self.main = get_db()
         self.subs = self.main.telegram_subscribers
+        self.listen_lease, self.send_lease = Lease("telegram-listen"), Lease(f"telegram-send:{db.name}")
         self.beats = None
         try:
             from beats import Beats
@@ -90,6 +168,9 @@ class Bot:
         offset = None
         while True:
             # short polls: a long-held request sometimes missed a tap until it ran out (taps arrived ~35 s late)
+            if not self.listen_lease.hold():
+                time.sleep(10)
+                continue
             asked = time.time()
             updates = call("getUpdates", timeout=5, offset=offset, allowed_updates=["message", "callback_query"]) or []
             if updates:
@@ -204,6 +285,9 @@ class Bot:
         call("answerCallbackQuery", callback_query_id=cb["id"])   # old buttons (settings moved to the website)
 
     def find_trend(self, tid):
+        if not ObjectId.is_valid(tid):
+            print(f"[alerts] a button pointed at a story id that isn't valid: {tid!r}")
+            return None, None
         for d in (self.main, get_db(config.MONGODB_DB + "_replay")):
             t = d.trends.find_one({"_id": ObjectId(tid)})
             if t:
@@ -222,6 +306,8 @@ class Bot:
         why = (t.get("_beat_for") or {}).get(str(chat))
         if kind in ("useful", "notbeat") and isinstance(why, dict) and why.get("score") is not None:
             col, key = (self.main.users, sub["user_id"]) if sub.get("user_id") else (self.subs, chat)
+            # one lesson per story: a repeat tap replaces the earlier answer instead of counting again
+            col.update_one({"_id": key}, {"$pull": {"topic_labels": {"trend_id": t["_id"]}}})
             col.update_one({"_id": key}, {"$push": {"topic_labels": {"$each": [
                 {"score": why["score"], "y": int(kind == "useful"), "trend_id": t["_id"]}], "$slice": -200}}})
             labels = [(x["score"], x["y"]) for x in (col.find_one({"_id": key}, {"topic_labels": 1}) or {}).get("topic_labels", [])]
@@ -235,7 +321,7 @@ class Bot:
         since = t["created_at"].astimezone(LONDON).strftime("%H:%M")
         cat = (t.get("category") or "").upper()
         own = [o["name"] for o in sub.get("outlets", [])]
-        lines = [f"🔴 <b>RISING NOW</b>{' · ' + cat if cat else ''}" + (f" · your beat: {escape(beat_text)}" if beat_text else ""),
+        lines = [("▶️ <b>REPLAY</b> (a recorded day, not live news)\n\n" if self.replay else "") + f"🔴 <b>RISING NOW</b>{' · ' + cat if cat else ''}" + (f" · your beat: {escape(beat_text)}" if beat_text else ""),
                  "", f"<b>{escape(t['title'])}</b>", escape(t.get("one_line") or ""), "",
                  f"Spotted by Peak at {since}. {escape(newsrooms.summary_line(cov, own))}"]
         if t.get("campaign"):
@@ -259,9 +345,15 @@ class Bot:
                      "status": {"$nin": ["resolved", "expired"]}}
                 if now:   # only fresh stories: never a burst of old ones when Peak restarts
                     q["created_at"] = {"$gte": now - timedelta(minutes=30)}
-                for t in self.db.trends.find(q).sort("created_at", 1):
-                    # mark first, so a crash never sends the same story twice
-                    self.db.trends.update_one({"_id": t["_id"]}, {"$set": {"alerted_at": datetime.now(timezone.utc)}})
+                if not self.send_lease.hold():
+                    time.sleep(10)
+                    continue
+                while True:
+                    # claim and mark "alerted" in one step: even two copies of Peak can't both send a story
+                    t = self.db.trends.find_one_and_update(q, {"$set": {"alerted_at": datetime.now(timezone.utc)}},
+                                                           sort=[("created_at", 1)])
+                    if not t:
+                        break
                     self.send(t)
             except Exception as e:
                 print(f"[alerts] {e!r}")
@@ -273,7 +365,8 @@ class Bot:
         vec = None
         sent, skipped = 0, []
         beat_for = {}
-        for sub in self.subs.find({}):
+        # replays play back an old day: only demo accounts get them, so a journalist never gets an old story as news
+        for sub in self.subs.find({"demo": True} if self.replay else {}):
             s = {**self.prefs(sub), "_id": sub["_id"]}
             if level > s["sensitivity"]:
                 skipped.append("sensitivity")
@@ -314,6 +407,11 @@ def start(db, replay):
 
 
 if __name__ == "__main__":
+    import sys
+    if len(sys.argv) == 3 and sys.argv[1] in ("demo", "undemo"):
+        # python alerts.py demo <chat id>: this follower also gets replay alerts (for showing Peak on stage)
+        r = get_db().telegram_subscribers.update_one({"_id": int(sys.argv[2])}, {"$set": {"demo": sys.argv[1] == "demo"}})
+        raise SystemExit(f"{'marked' if r.modified_count else 'no change for'} {sys.argv[2]}")
     # quick check: python alerts.py  -> prints the bot's link and sends a test message to every follower
     me = call("getMe")
     if not me:
