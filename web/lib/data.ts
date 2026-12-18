@@ -1,0 +1,136 @@
+import { ObjectId, type Document } from "mongodb";
+import { getDb } from "./db";
+import type { Point, Post, Status, TrendDetail, TrendSummary } from "./types";
+
+const MIN = 60_000;
+const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOString() : null);
+
+export async function getStatus(replay: boolean): Promise<Status | null> {
+  const db = await getDb(replay);
+  const s = await db.collection("status").findOne({ _id: "worker" as unknown as ObjectId });
+  if (!s) return null;
+  const stale = Date.now() - new Date(s.updated_at).getTime() > 150_000;
+  const mode = stale ? "Offline" : s.warming_up ? "Warming up" : s.replay ? "Replay" : "Live";
+  return {
+    mode, now: iso(s.minute)!, postsPerSec: s.posts_per_sec ?? 0, startedAt: iso(s.started_at)!,
+    rising: (s.rising ?? []).slice(0, 8).map((r: Document) => ({
+      term: r.term, count: r.count, times: Math.round((r.count / Math.max(r.baseline, 1)) * 10) / 10,
+    })),
+  };
+}
+
+async function series(replay: boolean, terms: string[], now: Date, minutes: number): Promise<Point[]> {
+  const db = await getDb(replay);
+  const since = new Date(now.getTime() - (minutes - 1) * MIN);
+  const x = new Array(minutes).fill(0);
+  const rows = db.collection("term_counts").find(
+    { term: { $in: terms }, minute: { $gte: since, $lte: now } }, { projection: { minute: 1, count: 1 } });
+  for await (const d of rows) {
+    const i = Math.floor((new Date(d.minute).getTime() - since.getTime()) / MIN);
+    if (i >= 0 && i < minutes) x[i] += d.count;
+  }
+  return x.map((n, i) => ({ t: new Date(since.getTime() + i * MIN).toISOString(), n }));
+}
+
+function summarise(t: Document, pts: Point[]): TrendSummary {
+  const resolved = t.status === "resolved";
+  const created = new Date(t.created_at).getTime();
+  const last3 = pts.slice(-3).map((p) => p.n);
+  const fit = t.fit;
+  const fading = !resolved && t.status_label === "Fading";
+  // busiest minute so far (3-minute average), used once the story is past its peak
+  const sm = pts.map((_, i) => pts.slice(Math.max(0, i - 1), i + 2).reduce((a, p) => a + p.n, 0));
+  let best = -1;
+  pts.forEach((p, i) => { if (new Date(p.t).getTime() >= created && (best < 0 || sm[i] > sm[best])) best = i; });
+  const observedPeak = best >= 0 ? pts[best].t : null;
+  const forecast = !resolved && !fading && fit?.t0_at ? {
+    at: iso(fit.t0_at)!, lo: iso(fit.t0_lo_at)!, hi: iso(fit.t0_hi_at)!, confident: !!fit.confident,
+    moreLo: Math.max(0, Math.round(fit.K_lo - fit.so_far)), moreHi: Math.max(0, Math.round(fit.K_hi - fit.so_far)),
+  } : null;
+  return {
+    id: String(t._id), title: t.title, oneLine: (t.one_line ?? "").replaceAll("—", ", "),
+    category: t.category ?? "other",
+    state: resolved ? "Peaked" : (t.status_label ?? "New"),
+    since: iso(t.created_at)!, peakedAt: resolved ? iso(t.score?.actual_peak) : fading ? observedPeak : null,
+    words: t.terms ?? [], perMin: last3.length ? Math.round(last3.reduce((a, b) => a + b, 0) / last3.length) : 0,
+    normal: Math.round((t.baseline_per_min ?? t.flag?.baseline ?? 0) * 10) / 10,
+    total: pts.filter((p) => new Date(p.t).getTime() >= created).reduce((a, p) => a + p.n, 0),
+    forecast, series: pts,
+  };
+}
+
+const visible = { hidden: { $ne: true }, title: { $nin: [null, ""] } };
+
+export async function getTrends(replay: boolean) {
+  const status = await getStatus(replay);
+  if (!status) return { status: null, trends: [] as TrendSummary[] };
+  const now = new Date(status.now);
+  const db = await getDb(replay);
+  const docs = await db.collection("trends").find({
+    ...visible,
+    $or: [{ status: { $nin: ["resolved", "expired"] } },
+          { status: "resolved", resolved_at: { $gte: new Date(now.getTime() - 6 * 60 * MIN) } }],
+  }).sort({ last_flag: -1 }).limit(20).toArray();
+  // show from 30 minutes before Peak spotted it (at most 90 minutes), so the rise fills the chart
+  const winMin = (t: { created_at: Date }) =>
+    Math.min(90, Math.max(40, Math.ceil((now.getTime() - new Date(t.created_at).getTime()) / MIN) + 30));
+  const trends = await Promise.all(docs.map(async (t) =>
+    summarise(t, await series(replay, t.terms ?? [], now, winMin(t as unknown as { created_at: Date })))));
+  const order = { Rising: 0, New: 1, Peaking: 2, Fading: 3, Peaked: 4 } as Record<string, number>;
+  trends.sort((a, b) => order[a.state] - order[b.state] || b.since.localeCompare(a.since));
+  return { status, trends };
+}
+
+const postUrl = (uri: string) => {
+  const m = uri.match(/^at:\/\/([^/]+)\/app\.bsky\.feed\.post\/(.+)$/);
+  return m ? `https://bsky.app/profile/${m[1]}/post/${m[2]}` : "https://bsky.app";
+};
+
+// Bluesky's free public API gives each post's author, avatar and likes, so journalists can judge sources
+async function enrich(uris: string[]): Promise<Map<string, Document>> {
+  const out = new Map<string, Document>();
+  if (!uris.length) return out;
+  try {
+    const q = uris.slice(0, 25).map((u) => `uris=${encodeURIComponent(u)}`).join("&");
+    const r = await fetch(`https://public.api.bsky.app/xrpc/app.bsky.feed.getPosts?${q}`,
+      { signal: AbortSignal.timeout(4000) });
+    if (r.ok) for (const p of (await r.json()).posts ?? []) out.set(p.uri, p);
+  } catch { /* offline or slow: fall back to what we stored */ }
+  return out;
+}
+
+export async function getTrend(replay: boolean, id: string): Promise<{ status: Status | null; trend: TrendDetail | null }> {
+  if (!ObjectId.isValid(id)) return { status: null, trend: null };
+  const status = await getStatus(replay);
+  const db = await getDb(replay);
+  const t = await db.collection("trends").findOne({ _id: new ObjectId(id), ...visible });
+  if (!t || !status) return { status, trend: null };
+  const now = new Date(status.now);
+  const start = new Date(t.created_at).getTime() - 45 * MIN;
+  const minutes = Math.min(240, Math.max(60, Math.ceil((now.getTime() - start) / MIN) + 1));
+  const summary = summarise(t, await series(replay, t.terms ?? [], now, minutes));
+
+  const raw = await db.collection("trend_posts").find({ trend_id: t._id },
+    { projection: { text: 1, uri: 1, did: 1, time_us: 1 } }).sort({ time_us: -1 }).limit(80).toArray();
+  const seen = new Set<string>();
+  const unique = raw.filter((p) => { const k = p.text.slice(0, 80); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 25);
+  const extra = await enrich(unique.map((p) => p.uri));
+  const posts: Post[] = unique.map((p) => {
+    const e = extra.get(p.uri);
+    return {
+      text: p.text, url: postUrl(p.uri), time: new Date(p.time_us / 1000).toISOString(),
+      name: e?.author?.displayName || e?.author?.handle || "Bluesky user",
+      handle: e?.author?.handle ?? "", avatar: e?.author?.avatar ?? null,
+      likes: e?.likeCount ?? 0, reposts: e?.repostCount ?? 0,
+    };
+  });
+  // on-topic first: posts using more of the story's words (phrases count double), then the most shared
+  const words: string[] = (t.terms ?? []).map((w: string) => w.toLowerCase());
+  const topic = (p: Post) => words.reduce((n, w) => n + (p.text.toLowerCase().includes(w) ? (w.includes(" ") ? 2 : 1) : 0), 0);
+  const best = posts.sort((a, b) => topic(b) - topic(a) || b.likes + 2 * b.reposts - (a.likes + 2 * a.reposts));
+  const top = topic(best[0] ?? ({ text: "" } as Post));
+  const ranked = best.filter((p) => topic(p) >= Math.min(top, 2)).slice(0, 6);
+
+  return { status, trend: { ...summary, sentence: t.status === "resolved" ? t.sentence ?? null : t.ai_sentence ?? t.template_sentence ?? null,
+    posts: ranked, sample: t.sample ?? [] } };
+}

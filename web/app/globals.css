@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-paper: #f4f1ea;
+  --color-card: #fbfaf6;
+  --color-ink: #121210;
+  --color-muted: #6f6c64;
+  --color-faint: #a8a398;
+  --color-line: #e3ddd0;
+  --color-signal: #ff4a1c;
+  --color-signal-soft: #ffe4d9;
+  --color-calm: #2f6fed;
+  --color-calm-soft: #e1eafc;
+  --color-live: #12a150;
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+body {
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-feature-settings: "ss01", "cv11";
+}
+
+.num {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes pulse-dot {
+  0% { box-shadow: 0 0 0 0 rgb(255 74 28 / 0.55); }
+  70% { box-shadow: 0 0 0 8px rgb(255 74 28 / 0); }
+  100% { box-shadow: 0 0 0 0 rgb(255 74 28 / 0); }
+}
+.pulse { animation: pulse-dot 1.8s ease-out infinite; }
+
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.rise-in { animation: rise-in 0.45s ease-out both; }
+
+@keyframes ticker {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.ticker { animation: ticker 40s linear infinite; }
+.ticker:hover { animation-play-state: paused; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse, .rise-in, .ticker { animation: none; }
+}
