@@ -8,6 +8,15 @@ import config
 import junk
 
 _judge = {"at": 0, "judge": None}
+_main = {}
+
+
+def _main_db():
+    """The main database: account reputations live there, shared by live runs and replays."""
+    if "db" not in _main:
+        from db import get_db
+        _main["db"] = get_db()
+    return _main["db"]
 
 
 def judge(db):
@@ -15,6 +24,9 @@ def judge(db):
     if time.time() - _judge["at"] > 1800:
         _judge["judge"], _judge["at"] = junk.Judge(db), time.time()
         try:
+            n = junk.learn_from_votes(_main_db())
+            if n:
+                print(f"[trends] {n} journalist votes taught account reputations")
             recheck_saved(db, _judge["judge"])
         except Exception as e:
             print(f"[trends] re-checking saved stories failed: {e!r}")
@@ -196,8 +208,13 @@ def handle_flag(db, emb, explainer, flag, recent, minute, on_placed=None):
         print(f"[trends] '{term}' passed only at the {flag['level']:.0%} level, which nobody has chosen: skipped")
         return None
     # junk check first, with no AI: bots, copy-paste runs and scheduled posts never reach the explainer
-    feats = junk.features(window_posts(term, recent, minute), junk.clock_hours(db, term, minute))
+    main = _main_db()
+    wp = window_posts(term, recent, minute)
+    feats = junk.features(wp, junk.clock_hours(db, term, minute), junk.bot_share(main, wp))
     verdict = judge(db).verdict(feats)
+    if not db.name.endswith("_replay") and (verdict["p_junk"] > 0.9 or verdict["p_junk"] < 0.5):
+        # sure either way: teach the accounts' reputations (replays don't, or a replayed day would count twice)
+        junk.learn_accounts(main, [p["did"] for p in wp], verdict["p_junk"] > 0.9)
     db.junk_scores.insert_one({"term": term, "minute": minute, "features": feats, "verdict": verdict, "flag": flag})
     if verdict["junk"]:
         print(f"[trends] '{term}' is JUNK ({verdict['why']}; {verdict['by']}), not explained")
@@ -213,7 +230,8 @@ def handle_flag(db, emb, explainer, flag, recent, minute, on_placed=None):
 
     first = first_post(term, recent)
     if match:
-        db.trends.update_one({"_id": match}, {"$addToSet": {"terms": term}, "$set": {"last_flag": minute},
+        db.trends.update_one({"_id": match}, {"$addToSet": {"terms": term, "accounts": {"$each": sorted({p["did"] for p in wp})[:100]}},
+                                              "$set": {"last_flag": minute},
                                               "$min": {"level": flag.get("level", 1.0)},
                                               "$push": {"term_log": {"term": term, "minute": minute}}})
         if first:   # keep whichever of its words started earliest
@@ -228,7 +246,8 @@ def handle_flag(db, emb, explainer, flag, recent, minute, on_placed=None):
             "terms": [term], "first_term": term, "created_at": minute, "last_flag": minute,
             "status": "live", "flag": flag, "term_log": [{"term": term, "minute": minute}],
             "level": flag.get("level", 1.0), "first_post": first, "campaign": bool(verdict.get("campaign")),
-            "junk_check": {"features": feats, "p_junk": verdict["p_junk"], "by": verdict["by"]}}).inserted_id
+            "junk_check": {"features": feats, "p_junk": verdict["p_junk"], "by": verdict["by"]},
+            "accounts": sorted({p["did"] for p in wp})[:300]}).inserted_id
         print(f"[trends] '{term}' is a NEW trend (best overlap {share:.0%})")
     if on_placed:
         on_placed()   # the forecaster may now forecast this minute: the trend's words are settled

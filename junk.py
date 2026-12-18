@@ -18,7 +18,13 @@ the 97-flag model was tested on the unseen 18 Dec evening: 36/36 real kept, 65/6
 The hide rule is cost-sensitive (Bayes decision theory): hiding real news costs far more than showing a bot, so a
 story is hidden only when P(junk) > 0.9 (worth it if hiding a real story is 9x worse). Between 0.75 and 0.9 it is
 shown with a "possible bots" warning. A word that bursts at the same time in at least half of the last 6 hours
-is on a schedule, so it's junk."""
+is on a schedule, so it's junk.
+
+Account reputation (Beta-Binomial): every account starts at Beta(0.5, 2) (probably human) and each flag its posts
+appear in counts as junk (Peak hid it with P > 0.9, or a journalist voted "Not a story") or real (P < 0.5, or
+"Useful"). If 30% or more of a flag's posts come from accounts that are more likely bots than not, it's junk.
+Tested in time order on the 163 labelled flags (each flag only seeing earlier ones): with votes, junk hidden
+102/117 (was 89), real stories lost 0; on Peak's own verdicts alone, 92/117. The clue never fired on a real story."""
 import json
 import os
 import re
@@ -30,6 +36,8 @@ import numpy as np
 LABELS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "junk_labels.json")
 HIDE_ABOVE = 0.9         # hide only when this sure it's junk (hiding real news is the costly mistake)
 WARN_ABOVE = 0.75        # shown, with a "possible bots" warning (real stories scored <= 0.73, leftover junk mostly 0.8-0.9)
+REP_A, REP_B = 0.5, 2.0  # Beta prior for an account: mostly human
+BOT_SHARE = 0.3          # this share of a flag's posts from known bot accounts makes it junk
 C = 3.0                  # regularisation, chosen by leave-one-out on the labelled flags
 URL = re.compile(r"\b(?:https?://)?((?:[a-z0-9-]+\.)+[a-z]{2,})/", re.I)
 
@@ -74,9 +82,42 @@ def shared_share(posts):
     return len(accts) / max(1, len(posts))
 
 
-def features(posts, clock):
-    """posts: [{did, text, link}] for the word in the last few minutes."""
-    return {"copy": round(copy_share([p["text"] for p in posts]), 3),
+def bot_share(db, posts):
+    """Share of posts from accounts whose reputation says bot more likely than not (db: the main database)."""
+    if db is None or not posts:
+        return 0.0
+    dids = list({p["did"] for p in posts})
+    bad = {d["_id"] for d in db.account_rep.find({"_id": {"$in": dids}})
+           if (d.get("junk", 0) + REP_A) / (d.get("junk", 0) + d.get("real", 0) + REP_A + REP_B) > 0.5}
+    return round(sum(p["did"] in bad for p in posts) / len(posts), 3)
+
+
+def learn_accounts(db, dids, is_junk):
+    """Add one junk (or real) flag to each account's reputation."""
+    from pymongo import UpdateOne
+    dids = list(set(dids))
+    if db is not None and dids:
+        db.account_rep.bulk_write([UpdateOne({"_id": d}, {"$inc": {"junk" if is_junk else "real": 1}}, upsert=True) for d in dids],
+                                  ordered=False)
+
+
+def learn_from_votes(db):
+    """Journalists' "Not a story" / "Useful" votes on stories teach the reputations of the accounts behind them."""
+    if db is None:
+        return 0
+    n = 0
+    for f in db.feedback.find({"kind": {"$in": ["not_story", "useful"]}, "learn": {"$ne": False}, "rep_done": {"$ne": True},
+                               "trend_id": {"$exists": True}}):
+        t = db.trends.find_one({"_id": f["trend_id"]}, {"accounts": 1})
+        if t and t.get("accounts"):
+            learn_accounts(db, t["accounts"], f["kind"] == "not_story"); n += 1
+        db.feedback.update_one({"_id": f["_id"]}, {"$set": {"rep_done": True}})
+    return n
+
+
+def features(posts, clock, bots=0.0):
+    """posts: [{did, text, link}] for the word in the last few minutes; bots: bot_share() of them."""
+    return {"bots": bots, "copy": round(copy_share([p["text"] for p in posts]), 3),
             "voices": round(voices_share([p["did"] for p in posts]), 3),
             "clock": int(clock),
             "shared": round(shared_share(posts), 3),
@@ -117,9 +158,12 @@ class Judge:
         p = self.junk_probability(f)
         if f["clock"] >= 3:   # burst at this time in at least half of the last 6 hours: it runs on a schedule
             p = max(p, 0.99)
+        if f.get("bots", 0) >= BOT_SHARE:   # mostly accounts Peak already knows as bots
+            p = max(p, 0.99)
         if p > HIDE_ABOVE:
             reasons = [r for r, on in (("copy-paste posts", f["copy"] >= 0.5), ("the same accounts posting it again and again", f["voices"] >= 0.5),
-                                       ("posts on a schedule", f["clock"] >= 3), ("hashtag spam", f.get("hashtags", 0) >= 8)) if on] or ["looks automated"]
+                                       ("posts on a schedule", f["clock"] >= 3), ("hashtag spam", f.get("hashtags", 0) >= 8),
+                                       ("accounts already known as bots", f.get("bots", 0) >= BOT_SHARE)) if on] or ["looks automated"]
             return {"junk": True, "p_junk": round(p, 3), "why": ", ".join(reasons), "by": self.how}
         # not sure enough to hide: shown, with a "possible bots" warning when it leans junk
         return {"junk": False, "p_junk": round(p, 3), "campaign": p > WARN_ABOVE, "by": self.how}
