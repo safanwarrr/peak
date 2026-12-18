@@ -1,9 +1,34 @@
 """Turns a flagged word into a trend: embed its posts, merge it into an existing live trend
 if the posts are about the same thing (via $vectorSearch), then explain it."""
+import time
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import numpy as np
 import config
+import junk
+
+_judge = {"at": 0, "judge": None}
+
+
+def judge(db):
+    """The junk judge, re-learned from the database every 30 minutes (new flags and new feedback)."""
+    if time.time() - _judge["at"] > 1800:
+        _judge["judge"], _judge["at"] = junk.Judge(db), time.time()
+    return _judge["judge"]
+
+
+def window_posts(term, recent, minute, minutes=5):
+    """Every post using the term in the last few minutes (for the junk check)."""
+    since = (minute - timedelta(minutes=minutes - 1)).timestamp() * 1e6
+    return [p for t_us, p, ts in recent if t_us >= since and term in ts]
+
+
+def first_post(term, recent):
+    """The earliest post Peak has in memory (last 30 minutes) that used the term."""
+    for _, p, ts in recent:
+        if term in ts:
+            return {"uri": p["uri"], "did": p["did"], "text": p["text"][:500], "time_us": p["time_us"], "term": term}
+    return None
 
 
 def posts_for(term, recent):
@@ -112,6 +137,13 @@ def varied_sample(db, emb, trend_id, k):
 
 def handle_flag(db, emb, explainer, flag, recent, minute, on_placed=None):
     term = flag["term"]
+    # junk check first, with no AI: bots, copy-paste runs and scheduled posts never reach the explainer
+    feats = junk.features(window_posts(term, recent, minute), junk.clock_hours(db, term, minute))
+    verdict = judge(db).verdict(feats)
+    db.junk_scores.insert_one({"term": term, "minute": minute, "features": feats, "verdict": verdict, "flag": flag})
+    if verdict["junk"]:
+        print(f"[trends] '{term}' is JUNK ({verdict['why']}; {verdict['by']}), not explained")
+        return None
     posts = posts_for(term, recent)
     if len(posts) < 5:
         print(f"[trends] '{term}': only {len(posts)} posts in memory, skipping")
@@ -121,15 +153,24 @@ def handle_flag(db, emb, explainer, flag, recent, minute, on_placed=None):
     ensure_index(db, emb)
     match, share = find_match(db, emb, vectors, posts)
 
+    first = first_post(term, recent)
     if match:
         db.trends.update_one({"_id": match}, {"$addToSet": {"terms": term}, "$set": {"last_flag": minute},
+                                              "$min": {"level": flag.get("level", 1.0)},
                                               "$push": {"term_log": {"term": term, "minute": minute}}})
+        if first:   # keep whichever of its words started earliest
+            db.trends.update_one({"_id": match, "$or": [{"first_post": None}, {"first_post.time_us": {"$gt": first["time_us"]}}]},
+                                 {"$set": {"first_post": first}})
+        if verdict.get("campaign"):
+            db.trends.update_one({"_id": match}, {"$set": {"campaign": True}})
         tid = match
         print(f"[trends] '{term}' MERGED into existing trend ({share:.0%} of its posts matched)")
     else:
         tid = db.trends.insert_one({
             "terms": [term], "first_term": term, "created_at": minute, "last_flag": minute,
-            "status": "live", "flag": flag, "term_log": [{"term": term, "minute": minute}]}).inserted_id
+            "status": "live", "flag": flag, "term_log": [{"term": term, "minute": minute}],
+            "level": flag.get("level", 1.0), "first_post": first, "campaign": bool(verdict.get("campaign")),
+            "junk_check": {"features": feats, "p_junk": verdict["p_junk"], "by": verdict["by"]}}).inserted_id
         print(f"[trends] '{term}' is a NEW trend (best overlap {share:.0%})")
     if on_placed:
         on_placed()   # the forecaster may now forecast this minute: the trend's words are settled

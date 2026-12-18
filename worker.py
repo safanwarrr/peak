@@ -214,7 +214,8 @@ def start_agents(db, placed, may_skip):
                 minute, taken = fq.get(), taken + 1
             placed.wait(minute)
             try:
-                retry(forecast.run_all, db, minute, explainer, what=f"forecasting {minute:%H:%M}")
+                # no AI forecast sentences: the website no longer shows them, so the AI allowance goes on stories
+                retry(forecast.run_all, db, minute, None, what=f"forecasting {minute:%H:%M}")
             except Exception as e:
                 print(f"[forecast] failed at {minute:%H:%M}: {e!r}")
             for _ in range(taken):

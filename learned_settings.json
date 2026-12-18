@@ -1,0 +1,13 @@
+{
+ "alpha": 0.03406,
+ "half_life_min": 20,
+ "new_word_rate": 0.2,
+ "streak": 2,
+ "learned_from_minutes": 1362,
+ "note": "alpha learned from data; new_word_rate and streak hand-checked until feedback can score them",
+ "levels": [
+  0.01,
+  0.1,
+  0.25
+ ]
+}
