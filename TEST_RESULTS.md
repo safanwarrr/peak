@@ -195,7 +195,7 @@ Results: ✅ pass · ❌ fail · ⚠️ works but with a weakness · ⏭️ not 
 13. Fix the "Offline" badge on unknown story links. The story API returns Peak's live status separately from the story, so a missing story no longer clears it.
 14. Re-check every saved story with the current junk filter, and again whenever it's retrained; anything it now calls junk is **hidden, not deleted**, so a wrong call can be undone (fixes the weather-bot story).
 15. Send alerts through a **token bucket** (30 sends a second, full speed until the tokens run out), shared across stories. If Telegram still says "slow down" (429), wait its retry_after and resend, so nobody misses an alert.
-16. Website votes: limit one vote per story per device, and let the junk filter learn only from logged-in or Telegram votes.
+16. Website votes: the junk filter learns only from logged-in or Telegram votes, one per account per story; anonymous votes are saved for us to read only. Later, with many journalists: weight each voter by reliability with the **Dawid–Skene model**, so trolls count for almost nothing.
 17. Decide whether replays should alert real followers.
 
 ---
