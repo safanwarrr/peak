@@ -192,7 +192,7 @@ Results: ✅ pass · ❌ fail · ⚠️ works but with a weakness · ⏭️ not 
 10. Limit password guesses with **exponential backoff** per (email, internet address) pair: each wrong guess doubles the wait (1 s, 2 s, 4 s…), stored in the database with automatic expiry. Not a hard lock-out, so nobody can lock a real journalist out on purpose.
 11. Password reset: a one-time link (30 min) **sent by the Telegram bot** to the linked chat (free, no email service needed); email via Resend's free tier only for accounts without Telegram. "Delete my account" button, after you confirm: wipes the account, its logins, its Telegram link and its saved taps.
 12. Trim spaces round emails on the server and normalise look-alike characters (Unicode NFKC, e.g. a full-width ＠); the long-password message becomes "Use at most 200 characters"; long names and topics wrap instead of pushing the page sideways.
-13. Fix the "Offline" badge on unknown story links.
+13. Fix the "Offline" badge on unknown story links. The story API returns Peak's live status separately from the story, so a missing story no longer clears it.
 14. Hide stories from before the junk filter (the weather-bot story).
 15. Pause about 40 ms between alerts so Telegram never refuses them.
 16. Website votes: limit one vote per story per device, and let the junk filter learn only from logged-in or Telegram votes.
