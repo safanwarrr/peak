@@ -1,0 +1,216 @@
+# Peak test results: Fri 18 Dec 2026
+
+**What "the last 24 hours" really contains.** Peak recorded from **05:54 to 15:23 today**: 9½ hours and 553,352 English posts. The laptop wasn't recording between 21:09 on 15 Dec and 05:54 today.
+To get more stories, I also ran the same tests on the **15 Dec** recording (02:24–21:08), which holds the only real breaking stories we have on file.
+
+**How it was tested**
+- Offline replays used Peak's real counter, spotting maths and junk filter, with no database and no AI. The scripts are `experiments/day_test.py` and `experiments/missed_test.py`.
+- The website and accounts were tested against the local site with throwaway `@example.test` accounts, now deleted.
+- Telegram was tested with fake chats, recording every message instead of sending it (`experiments/alerts_sim.py`). Your real follower was set aside during the test and put back.
+- Topic matching was tested on 29 real headlines from today (`experiments/topics_fresh_test.py`).
+- Nothing was sent to your phone. Live Peak was not stopped or changed.
+
+**Caveat on labels.** I decided what counts as a "real story" by reading the posts and checking whether news outlets reported it. It's one person's judgement on a small sample.
+
+---
+
+## 1. Accuracy: the headline numbers
+
+| What | Result | Verdict |
+|---|---|---|
+| Flags on 18 Dec (9½ h) | 33 flags. 24 marked junk, all of them correctly (arXiv bots, weather bots, market-report spam). 9 kept, and **none were real news**: 8 porn hashtags and 1 arXiv bot. | ⚠️ |
+| Flags on 15 Dec (18¾ h) | 23 flags, 19 marked junk. 4 kept: The Archers ✅, Bluesky's new edit button ✅ (2 words), "morning" ❌ | ⚠️ |
+| Real stories Peak **flagged** in both days | 3: The Archers, the Bluesky edit button, and the Alex Pretti murder charge | |
+| Real stories Peak **kept** | **2 of 3.** The Alex Pretti story was **thrown away as junk** ❌ | ❌ |
+| Real stories **missed** on 18 Dec (in the news and growing on Bluesky, but never flagged) | House of Lords abolition plan (13× rise over 4 h), 7.2 earthquake in Japan (7× in 15 min), Epstein veto override (3× over 9 h) | ❌ |
+| Known clip: The Archers | Flagged 19:04 at the 1% level and kept; busiest moment 2 min later | ✅ |
+| Topic matching on 29 fresh headlines × 17 topics | Ranks right above wrong 98.5% of the time (AUC 0.985, was 0.994 on the old test). At the 0.45 cut: 24 of 26 caught, 10 wrong out of 454 | ✅/⚠️ |
+
+**In one line:** the junk filter is very good at removing bots, but it also removed the one big real story. Spotting only catches stories that explode in a single word, so slow-building or spread-out stories are missed.
+
+---
+
+## 2. Every test, by area
+
+Results: ✅ pass · ❌ fail · ⚠️ works but with a weakness · ⏭️ not tested (and why)
+
+### A. Starting and stopping
+| ID | Result | What happened |
+|---|---|---|
+| A1 | ✅ | Live log: 18 outlets, warming up, about 27 posts/s, lag 0.2 s |
+| A2 | ✅ | "Missing .env: copy .env.example…" |
+| A3 | ⚠️ | Bad MongoDB, Groq or Voyage key: preflight names the broken service in plain words. **A bad Telegram key isn't checked at all**: alerts would silently stop. |
+| A4 | ✅ | "Port 8501 is already in use…" |
+| A5 | ✅ | "Replay file not found" plus the list of clips |
+| A6 | ⏭️ | Would stop your live Peak; checked by reading `run.sh` (it kills the worker, dashboard and grader) |
+| A7 | ⏭️ | Not re-run today; it passed overnight on 15 Dec |
+| A8 | ✅ | "Unknown option: --banana" |
+| A9 | ❌ | Nothing stops two Peaks running against the same bot. Both would read Telegram (Telegram then refuses one) and both would send alerts, so people get **doubles**. Found by reading the code; not run, so live Peak wasn't disturbed. |
+
+### B. Reading Bluesky
+| ID | Result | What happened |
+|---|---|---|
+| B1 | ✅ | 822 posts/min median today; lag 0.2 s |
+| B2–B5 | ✅ | French, untagged, deleted, empty and non-post messages are dropped. Untagged outlet posts are kept for coverage but not counted. |
+| B6 | ⚠️ | One broken message drops the whole connection and reconnects (about 1 s lost). Rare. |
+| B7–B9 | ⏭️ | Need Wi-Fi off or laptop sleep (👤). The code reconnects with growing waits. |
+| B10 | ✅ | 553k real posts (emoji, other alphabets, huge posts): 0 crashes, 0 bad lines |
+| B11 | ✅ | Shared article headline kept |
+
+### C. Spotting
+| ID | Result | What happened |
+|---|---|---|
+| C1 | ✅ | No flags in the first 15 minutes |
+| C2 | ✅ | The Archers flagged at 19:04, 1% level |
+| C3 | ⚠️ | The SIMULATED Northern Lights clip: 5 flags, all junk. Expected, because it's built from copied posts. |
+| C4 | ⚠️ | "morning" flagged at 1% when America woke up (15 Dec 14:49) |
+| C5 | ✅ | 33 flags in 9½ h and 23 in 18¾ h: 3–4 an hour before the junk filter, down to about 0.5 an hour after it |
+| C6–C8 | ✅ | No single-minute blips or brand-new 2-post words were flagged in 832 minutes |
+| C11 | ✅ | Every flag has a level. 25% flags are rare (1 in 56). |
+| C12 | ✅ | Code skips flags nobody wants before any AI is used |
+| C13 | ✅ | One minute of maths: median 0.17 s, worst 0.33 s, with 131,000 words tracked |
+| **Recall** | ❌ | 3 real stories missed today (section 3) |
+
+### D. Junk filter
+| ID | Result | What happened |
+|---|---|---|
+| D1, D3 | ✅ | Weather bots (iembot, area forecasts, climate reports), arXiv author lists and market-report spam were all caught. 24/24 junk verdicts correct today. |
+| D2 | ✅ | The Archers kept |
+| **D-real** | ❌ | **Alex Pretti murder charge (15 Dec 19:52) marked JUNK**, "looks automated", on 4 of its words. People shared the same AP/NYT headline, so 47% of posts looked like copies, yet they came from many different accounts (voices 0.10). |
+| D-porn | ❌ | 8 porn-spam hashtags (08:47 today) passed as "real" (copy 0.0, because each post had different hashtags). The AI caught it later and hid it (live Peak did the same today), but that cost an AI call and relied on the AI. |
+| D-arxiv | ❌ | "reasoning" (arXiv author bot, same accounts 59%) kept at the 10% level |
+| D6 | ✅ | A single post is judged without a crash |
+| D7/D8 | ✅ | By code and the fake-tap test: stays on the mixture model below 20 verdicts |
+| Feedback poisoning | ⚠️ | Website "Useful / Not a story" votes need no login. Locally, a faked network address let one person cast 3 votes (deleted afterwards). On Vercel the address is the real one, so this needs many devices, but 20 votes would retrain the junk filter. |
+
+### E. AI explanations
+| ID | Result | What happened |
+|---|---|---|
+| E1 | ✅ | Archers: "The Archers buzz", entertainment |
+| E2/E3 | ✅ | Today's porn story was hidden by the AI ("LLM marked unsafe") |
+| E2-gap | ⚠️ | The NSFW check only reads Bluesky's labels. Today's porn posts had none (0%) but tagged themselves #nsfw. |
+| E4/E5 | ✅ | Wait times read correctly from Groq's errors (14m24s, 2h3m, 1.5s, none → 10 min) |
+| E6 | ✅ | Bad AI replies: missing keys are hidden, an unknown category becomes "other", and "yes" instead of true counts as not safe (hidden) |
+| E7 | ⏭️ | No new real stories were explained today |
+| E8 | ✅ | 63 cached AI answers in total; well within limits |
+
+### F. Grouping words
+| ID | Result | What happened |
+|---|---|---|
+| F1 | ⚠️ | Offline (no grouping) one story makes 4–9 flags. Live grouped them: "Area Forecast Discussions" had 5 words in 1 story. |
+
+### G. Briefing details
+| ID | Result | What happened |
+|---|---|---|
+| G1 | ✅ | Archers first post at 18:50, with name, avatar and link |
+| G4 | ✅ | "No big outlet has posted this yet" (Archers) |
+| G7/G8 | ✅ | "lights" doesn't match "spotlights"; "#NorthernLights" matches "northern lights" |
+| **G-acc** | ❌ | **False coverage:** the "Weather Forecast Details" story says "Politico Europe posted it" because a Politico post contained the word "details". Any single story word counts as a match. |
+| G2, G9, G10 | ⏭️ | Passed in earlier sessions; no new real story today to re-check |
+
+### H. Website
+| ID | Result | What happened |
+|---|---|---|
+| H1 | ⚠️ | Live, "Nothing is breaking right now". "Earlier today" still shows the **weather-bot story** from before the junk filter existed. |
+| H-rising | ⚠️ | The rising-words strip shows everyday words ("promises", "upon", "anyway"), which means nothing to a journalist |
+| H8 | ⚠️ | `/t/nonsense` says "This story isn't available" ✅, but the badge says **"Offline"** while Peak is live |
+| H9 | ✅ | Feature cards and button (checked yesterday on phone and desktop) |
+| H10 | ✅ | `/join` → `/signup` |
+| Live site | ✅ | All pages 200, about 0.27 s each |
+| H13 | ⏭️ | Needs your iPhone (👤) |
+
+### I–K. Accounts and settings (31 checks)
+| ID | Result | What happened |
+|---|---|---|
+| J1–J4, J6–J8, J10 | ✅ | Bad email, short password, duplicate (any case), wrong password and unknown email all give the right messages. Logout kills the old cookie. |
+| J5 | ⚠️ | An email with a space before or after it is **refused** at signup and login when sent to the API. In the browser, the email box removes the spaces first, so real users are fine. |
+| J20 | ⚠️ | A 300-character password says "use at least 8 characters" (wrong message). A name with `<script>` shows as plain text ✅. **A long name with no spaces makes the account page scroll sideways on a phone.** |
+| J13 | ✅ | The database stores only hashes of login tokens; passwords are stored as `scrypt$…` |
+| J15/J17 | ✅ | Google off → "isn't switched on yet"; a tampered Google return is refused |
+| J18 | ❌ | **No limit on password guesses:** 30 wrong tries in 2.9 s, all answered |
+| J19 / R8 | ❌ | No password reset and no "delete my account" (known gaps) |
+| K1–K15 | ✅ | Slider (invalid values refused), topics (duplicates blocked, 60-character limit, max 20), outlets (handle, @handle and full link all work; fake handle → error), and no editing without login or of another account |
+| K8-note | ⚠️ | Adding the Guardian or AP is allowed though they're already in the 18 |
+| R3 | ✅ | Database-injection attempts refused |
+| R4 | ✅ | `<img onerror>` as a topic shows as text |
+| R2 | ✅ | /api/me never shows the password hash, login token or link code |
+| R7 | ✅ | Telegram codes: 18 random bytes, 30 min, one use |
+
+### L–N. Telegram (25 checks with fake chats)
+| ID | Result | What happened |
+|---|---|---|
+| L1, L3–L7, L9, L10 | ✅ | QR links the account; reused, made-up and expired codes are refused; one chat on two accounts leaves only the newest linked; a new phone replaces the old one; /stop unlinks the account |
+| L1/L2 on a real phone | ⏭️ | 👤 (worked for you yesterday) |
+| M1–M4 | ✅ | /help, old setting commands → website, gibberish, "Send /start first", `/HELP@peak_breaking_bot`, and stickers (no text) |
+| M6 | ✅ | Thank-you reply sent at once (0.0 s in simulation) |
+| M7b | ⚠️ | A button with a broken story id raises an error. The bot survives (the error is caught), but nothing is logged clearly. |
+| M8 | ✅ | A chat that blocked the bot doesn't stop alerts to others |
+| N1, N2, N4–N8 | ✅ | Alert layout, 3 buttons, briefing link, topic match "radio dramas and soaps" sent / "UK politics" skipped, own outlets named |
+| N3 | ✅ | 1% story → all three levels; 10% → "More" and "Everything"; 25% → "Everything" only |
+| **O-dup** | ❌ | **Tapping "Useful" 6 times on one alert saves 6 topic lessons.** One story can teach the topic cut-off as if it were 6 (Feedback itself is saved once ✅). |
+| N13 | ⚠️ | No pause between messages; above about 30 followers per second, Telegram will refuse some |
+| N14 | ⚠️ | Replays send alerts to real followers (by design for demos, but a real journalist would get replay stories) |
+
+### Q. Free limits
+| ID | Result | What happened |
+|---|---|---|
+| Q1 | ✅ | MongoDB 16 MB of 512 MB |
+| Q2/Q3 | ✅ | Voyage and Groq within free limits. My topic test spaced its calls 21 s apart. |
+| Q4 | ⏭️ | Needs your Vercel login |
+| P6 | ✅ | 227 GB free; about 200 MB of recording per 10 hours |
+
+### S. Failures
+| ID | Result | What happened |
+|---|---|---|
+| S1–S3 | ⏭️ | Would mean killing your live Peak or running a replay that sends alerts to your phone. Checked by reading the code only. |
+
+---
+
+## 3. Why the real stories were missed (measured)
+
+- **House of Lords** (UK, huge story): the word "lords" rose from about 1 a minute to 4–6 a minute **over 4 hours**. Peak's "usual level" for each word keeps learning, so it climbed with the story and never saw a surprise.
+- **Japan 7.2 earthquake**: Bluesky posts jumped 8 → 53 per 15 min at 12:54. But they were spread over "earthquake" (1–6 a minute), "tsunami" (0–4) and "hokkaido" (0–4). No single word was big enough.
+- **Epstein veto override**: it broke before recording started, then grew 3× slowly as America woke up.
+- **Alex Pretti (15 Dec)**: flagged ✅, then **wrongly junked** (section 2, D-real).
+
+---
+
+## 4. Accuracy improvements (biggest first, each with a named method we can test on labelled data)
+
+1. **Fix the junk filter throwing away real news.** Add a feature: "copies that share a news link from many different accounts" (real news) versus "templated copies with numbers swapped" (bots). Then train **logistic regression** on hand-labelled flags from all recordings (about 100), checked with **leave-one-out**. Target: keep Pretti and still drop all 43 bot flags.
+2. **Catch slow-building stories** (Lords, Epstein) with **CUSUM**, a control chart built for small, steady rises. Run it on each word's share of all posts, against a slow baseline (hours, not minutes). Test: does it catch Lords and Epstein today without flagging "morning"?
+3. **Catch stories spread over several words** (the earthquake) by adding up words that appear in the same posts (co-occurrence groups) before testing for surprise. Test on today's quake.
+4. **Self-tagged porn**: count #nsfw / #porn hashtags as NSFW, not only Bluesky's labels. That would have hidden all 8 of today's flags without an AI call.
+5. **Coverage matching**: require 2 story words, or weight words by how rare they are (**TF-IDF / BM25**), or use the reranker. That fixes "Politico Europe posted it".
+6. **Topic learning**: count one lesson per story per journalist (fixes the 6-taps bug).
+7. **Rising-words strip**: only show words that passed a level, or hide it.
+
+## 5. Other improvements (not accuracy)
+
+8. Block a second Peak from starting on the same bot (a lock in the database). This stops double alerts.
+9. Check the Telegram key in preflight.
+10. Limit password guesses (e.g. 10 per 15 minutes per email).
+11. Password reset and "delete my account".
+12. Trim spaces round emails on the server; fix the long-password message; let long names wrap.
+13. Fix the "Offline" badge on unknown story links.
+14. Hide stories from before the junk filter (the weather-bot story).
+15. Pause about 40 ms between alerts so Telegram never refuses them.
+16. Website votes: limit one vote per story per device, and let the junk filter learn only from logged-in or Telegram votes.
+17. Decide whether replays should alert real followers.
+
+---
+
+## 6. Topic matching on fresh headlines
+
+29 real outlet headlines from today × 17 journalist topics = 480 pairs (26 right matches). The labels were written before scoring, and borderline pairs were left out. None of this was used to pick the 0.45 cut.
+
+| | Result |
+|---|---|
+| AUC | **0.985** (it holds up on new data; 0.994 on the old 18-pair test) |
+| At Peak's cut 0.45 | **24/26 caught, 10 wrong** (2% of wrong pairs get through; about 7 in 10 topic alerts are right) |
+| Best cut on this data | 0.48: 22/26 caught, 5 wrong |
+| Missed | "artificial intelligence" vs "FT People of the Year: Dario and Daniela Amodei" (0.32, because the headline never says AI); "sport" vs Ferrari F1 engineer leaving (0.41) |
+| Wrong | Mostly sad stories matching broad topics: migrants drowning and a baby dying of cold in Gaza → "natural disasters" and "public health"; the coal mine blast → "public health"; the Crimea bridge → "Middle East conflict"; the Bank of Japan → "US politics" |
+
+**Caveats:** these are bare headlines, while Peak scores its own one-line AI summary, which usually says more. The labels are mine.
+**Improvement (named method):** the cut-off is one number for every topic, but broad topics ("natural disasters", "public health") score higher on everything. **Per-topic calibration** (Platt scaling per topic, from taps) or a slightly stricter start (0.48) would halve the wrong alerts and cost 2 of 26 catches. Each journalist's own cut-off already moves with their taps once they have 5 of each kind.
