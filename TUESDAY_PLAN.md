@@ -15,6 +15,9 @@ Rule: every feature must help the journalist do their job. No self-promotion fea
 1. Surprise-score spotting: each word judged against its own usual ups and downs, false alarms capped
    at 1 in 10 (Benjamini-Hochberg). Tested on 23 recorded hours: caught #thearchers a minute earlier and
    real live-sport stories the fixed bar missed (experiments/surprise_test.py).
+   No settings fixed by us: learning speed, minimum accounts and minutes-in-a-row are learned from the
+   recorded data; the one human choice (how many false alarms are acceptable) goes to the journalist:
+   a sensitivity setting in the Telegram bot ("more alerts, some false" / "only the sure ones").
 2. Bot and spam filter: drop weather bots (iembot, forecast discussions) and copy-paste runs.
    Needed for 1, and it doubles as the "possible coordinated campaign" warning.
 3. First source: the earliest post that started the story, top of the briefing.
