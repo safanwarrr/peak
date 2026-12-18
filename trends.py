@@ -14,7 +14,30 @@ def judge(db):
     """The junk judge, re-learned from the database every 30 minutes (new flags and new feedback)."""
     if time.time() - _judge["at"] > 1800:
         _judge["judge"], _judge["at"] = junk.Judge(db), time.time()
+        try:
+            recheck_saved(db, _judge["judge"])
+        except Exception as e:
+            print(f"[trends] re-checking saved stories failed: {e!r}")
     return _judge["judge"]
+
+
+def recheck_saved(db, j, dry_run=False):
+    """After the junk filter re-learns, saved stories from the last 2 days are judged again with the same clues
+    they were first judged on. Any it is now sure are junk are hidden (never deleted: 'hidden_reason' says why,
+    and the old verdict is kept)."""
+    since = datetime.now(timezone.utc) - timedelta(days=2)
+    changed = []
+    for t in db.trends.find({"hidden": False, "created_at": {"$gte": since}, "junk_check.features": {"$exists": True}},
+                            {"terms": 1, "junk_check": 1}):
+        v = j.verdict(t["junk_check"]["features"])
+        if v["junk"]:
+            changed.append((t["terms"][:3], v["p_junk"]))
+            if not dry_run:
+                db.trends.update_one({"_id": t["_id"]}, {"$set": {"hidden": True, "hidden_reason": f"junk filter, re-checked ({v['why']})",
+                                                                  "junk_recheck": {"p_junk": v["p_junk"], "by": v["by"], "at": datetime.now(timezone.utc)}}})
+    if changed:
+        print(f"[trends] re-checked saved stories: {'would hide' if dry_run else 'hid'} {changed}")
+    return changed
 
 
 def window_posts(term, recent, minute, minutes=5):
