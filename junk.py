@@ -9,10 +9,11 @@ Five signals for each flagged word, from its posts in the last few minutes:
             old filter binned the Alex Pretti murder-charge story because many people shared one headline.)
   hashtags  hashtags per post (spam stuffs 15-20)
 
-Logistic regression, trained on 97 flags from the recordings labelled by reading their posts (junk_labels.json),
-plus journalists' "Not a story" / "Useful" votes (logged-in or Telegram only). Leave-one-out on the 97: all 10
-real stories kept (the old mixture model kept 5), 66 of 87 junk removed (most of the rest is porn spam, which
-the adult-content check hides). C=3 and the 0.9 cut were picked on the same 97, so expect a little worse.
+Logistic regression, trained on 163 flags from the recordings labelled by reading their posts (junk_labels.json),
+plus journalists' "Not a story" / "Useful" votes (logged-in or Telegram only). Leave-one-out on the 163: all 46
+real stories kept (the old mixture model kept 5 of the first 10; it also binned the Luigi Mangione sentencing),
+89 of 117 junk removed (much of the rest is porn spam, which the adult-content check hides). Before retraining,
+the 97-flag model was tested on the unseen 18 Dec evening: 36/36 real kept, 65/68 junk hidden.
 
 The hide rule is cost-sensitive (Bayes decision theory): hiding real news costs far more than showing a bot, so a
 story is hidden only when P(junk) > 0.9 (worth it if hiding a real story is 9x worse). Between 0.75 and 0.9 it is

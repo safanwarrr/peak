@@ -1,5 +1,5 @@
 {
-"about": "97 flags from the recordings of 14, 15 and 18 Dec 2026, labelled by reading their posts: y_junk 1 = bot/spam/automated, 0 = people talking (The Archers, Bluesky's edit button, the Alex Pretti murder charge, 'morning', Pokemon chat). Made by experiments/junk_v2_test.py.",
+"about": "97 flags from the recordings of 14, 15 and 18 Dec 2026, labelled by reading their posts: y_junk 1 = bot/spam/automated, 0 = people talking (The Archers, Bluesky's edit button, the Alex Pretti murder charge, 'morning', Pokemon chat). Plus 66 flags from 18 Dec 16:15-23:30 (Top of the Pops chat, the Luigi Mangione sentencing; sunrise-time, repost and weather bots), identical burst flags merged. Made by experiments/junk_v2_test.py and experiments/junk_retrain.py.",
 "rows": [
 {
 "term": "iembot",
@@ -1163,6 +1163,798 @@
 "clock": 0,
 "shared": 0.0,
 "hashtags": 18.2
+}
+},
+{
+"term": "evening civil",
+"minute": "2026-12-18T16:23:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "solar",
+"minute": "2026-12-18T16:23:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.731,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.077
+}
+},
+{
+"term": "twilight",
+"minute": "2026-12-18T16:23:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.95,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "sunset",
+"minute": "2026-12-18T16:23:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.864,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.409
+}
+},
+{
+"term": "length",
+"minute": "2026-12-18T16:23:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.76,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.28
+}
+},
+{
+"term": "sunrise",
+"minute": "2026-12-18T16:23:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.913,
+"voices": 0.043,
+"clock": 1,
+"shared": 0.0,
+"hashtags": 0.174
+}
+},
+{
+"term": "utc",
+"minute": "2026-12-18T16:23:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.864,
+"voices": 0.0,
+"clock": 1,
+"shared": 0.0,
+"hashtags": 0.273
+}
+},
+{
+"term": "evening",
+"minute": "2026-12-18T16:23:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.679,
+"voices": 0.0,
+"clock": 3,
+"shared": 0.0,
+"hashtags": 0.429
+}
+},
+{
+"term": "civil",
+"minute": "2026-12-18T16:23:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.656,
+"voices": 0.094,
+"clock": 2,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "abandon plans",
+"minute": "2026-12-18T16:44:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "abandon",
+"minute": "2026-12-18T16:44:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.923,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "india",
+"minute": "2026-12-18T16:44:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.667,
+"voices": 0.0,
+"clock": 2,
+"shared": 0.0,
+"hashtags": 0.167
+}
+},
+{
+"term": "aaradhya's",
+"minute": "2026-12-18T16:46:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.5,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "appraisal",
+"minute": "2026-12-18T16:48:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.538,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "workplace",
+"minute": "2026-12-18T16:48:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.929,
+"voices": 0.5,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "employee",
+"minute": "2026-12-18T16:48:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.867,
+"voices": 0.467,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "trap",
+"minute": "2026-12-18T16:48:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.963,
+"voices": 0.519,
+"clock": 1,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "shares",
+"minute": "2026-12-18T16:48:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.722,
+"voices": 0.417,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.111
+}
+},
+{
+"term": "indian",
+"minute": "2026-12-18T16:49:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.982,
+"voices": 0.764,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "practices",
+"minute": "2026-12-18T16:49:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.964,
+"voices": 0.75,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "counter",
+"minute": "2026-12-18T16:49:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.982,
+"voices": 0.764,
+"clock": 1,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "double",
+"minute": "2026-12-18T16:49:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.794,
+"voices": 0.618,
+"clock": 3,
+"shared": 0.0,
+"hashtags": 0.103
+}
+},
+{
+"term": "offer",
+"minute": "2026-12-18T16:49:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.885,
+"voices": 0.705,
+"clock": 4,
+"shared": 0.0,
+"hashtags": 0.148
+}
+},
+{
+"term": "questions",
+"minute": "2026-12-18T16:49:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.783,
+"voices": 0.609,
+"clock": 3,
+"shared": 0.0,
+"hashtags": 0.087
+}
+},
+{
+"term": "experience",
+"minute": "2026-12-18T16:49:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.635,
+"voices": 0.506,
+"clock": 5,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "taking",
+"minute": "2026-12-18T16:49:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.651,
+"voices": 0.518,
+"clock": 4,
+"shared": 0.0,
+"hashtags": 0.108
+}
+},
+{
+"term": "#totp",
+"minute": "2026-12-18T19:01:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.036,
+"voices": 0.345,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 1.255
+}
+},
+{
+"term": "kylie",
+"minute": "2026-12-18T19:02:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.0,
+"voices": 0.118,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 1.765
+}
+},
+{
+"term": "robbie",
+"minute": "2026-12-18T19:02:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 1.267
+}
+},
+{
+"term": "#thearchers",
+"minute": "2026-12-18T19:07:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.0,
+"voices": 0.469,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 1.102
+}
+},
+{
+"term": "placebo",
+"minute": "2026-12-18T19:18:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 1.154
+}
+},
+{
+"term": "mariah",
+"minute": "2026-12-18T19:27:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 1.389
+}
+},
+{
+"term": "vengaboys",
+"minute": "2026-12-18T19:50:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 1.32
+}
+},
+{
+"term": "frivolous",
+"minute": "2026-12-18T19:51:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "whitney",
+"minute": "2026-12-18T19:52:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 1.583
+}
+},
+{
+"term": "saints",
+"minute": "2026-12-18T19:57:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.069,
+"voices": 0.069,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 1.448
+}
+},
+{
+"term": "roy",
+"minute": "2026-12-18T20:02:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.0,
+"voices": 0.067,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 1.0
+}
+},
+{
+"term": "frog",
+"minute": "2026-12-18T20:07:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.067,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 1.167
+}
+},
+{
+"term": "frog chorus",
+"minute": "2026-12-18T20:07:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.095,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 1.286
+}
+},
+{
+"term": "weller",
+"minute": "2026-12-18T20:17:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 1.0
+}
+},
+{
+"term": "foreigner",
+"minute": "2026-12-18T20:21:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.1,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 1.4
+}
+},
+{
+"term": "abba",
+"minute": "2026-12-18T20:41:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 1.208
+}
+},
+{
+"term": "money money",
+"minute": "2026-12-18T20:41:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 1.636
+}
+},
+{
+"term": "tull",
+"minute": "2026-12-18T20:44:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.148,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.037,
+"hashtags": 1.185
+}
+},
+{
+"term": "jethro tull",
+"minute": "2026-12-18T20:44:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.118,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.059,
+"hashtags": 1.353
+}
+},
+{
+"term": "jethro",
+"minute": "2026-12-18T20:44:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.111,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.056,
+"hashtags": 1.333
+}
+},
+{
+"term": "legs",
+"minute": "2026-12-18T20:48:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.0,
+"voices": 0.0,
+"clock": 2,
+"shared": 0.0,
+"hashtags": 0.867
+}
+},
+{
+"term": "dana",
+"minute": "2026-12-18T20:53:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 1.188
+}
+},
+{
+"term": "paul nicholas",
+"minute": "2026-12-18T20:56:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 1.286
+}
+},
+{
+"term": "nicholas",
+"minute": "2026-12-18T20:56:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 1.176
+}
+},
+{
+"term": "showaddywaddy",
+"minute": "2026-12-18T20:59:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.958
+}
+},
+{
+"term": "#musicchallenge",
+"minute": "2026-12-18T21:01:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.057,
+"voices": 0.457,
+"clock": 0,
+"shared": 0.057,
+"hashtags": 2.514
+}
+},
+{
+"term": "quo",
+"minute": "2026-12-18T21:12:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.054,
+"voices": 0.027,
+"clock": 1,
+"shared": 0.0,
+"hashtags": 1.135
+}
+},
+{
+"term": "oldfield",
+"minute": "2026-12-18T21:28:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.0,
+"voices": 0.083,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 1.5
+}
+},
+{
+"term": "luigi",
+"minute": "2026-12-18T21:29:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.489,
+"voices": 0.021,
+"clock": 0,
+"shared": 0.234,
+"hashtags": 0.128
+}
+},
+{
+"term": "sentenced",
+"minute": "2026-12-18T21:29:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.548,
+"voices": 0.032,
+"clock": 0,
+"shared": 0.355,
+"hashtags": 0.097
+}
+},
+{
+"term": "mangione sentenced",
+"minute": "2026-12-18T21:29:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.65,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.5,
+"hashtags": 0.05
+}
+},
+{
+"term": "unitedhealthcare ceo",
+"minute": "2026-12-18T21:29:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.611,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.5,
+"hashtags": 0.056
+}
+},
+{
+"term": "luigi mangione",
+"minute": "2026-12-18T21:29:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.485,
+"voices": 0.03,
+"clock": 0,
+"shared": 0.333,
+"hashtags": 0.152
+}
+},
+{
+"term": "unitedhealthcare",
+"minute": "2026-12-18T21:29:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.55,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.45,
+"hashtags": 0.05
+}
+},
+{
+"term": "mangione",
+"minute": "2026-12-18T21:29:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.381,
+"voices": 0.071,
+"clock": 0,
+"shared": 0.262,
+"hashtags": 0.119
+}
+},
+{
+"term": "mathis",
+"minute": "2026-12-18T21:31:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 1.429
+}
+},
+{
+"term": "precip",
+"minute": "2026-12-18T22:27:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.722,
+"clock": 1,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "cst",
+"minute": "2026-12-18T23:27:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.957,
+"voices": 0.0,
+"clock": 2,
+"shared": 0.0,
+"hashtags": 0.217
+}
+},
+{
+"term": "aviation",
+"minute": "2026-12-18T23:27:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.0,
+"clock": 1,
+"shared": 0.0,
+"hashtags": 0.25
+}
+},
+{
+"term": "dec",
+"minute": "2026-12-18T23:27:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.707,
+"voices": 0.159,
+"clock": 6,
+"shared": 0.024,
+"hashtags": 0.463
 }
 }
 ]
