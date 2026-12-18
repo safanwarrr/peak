@@ -64,6 +64,23 @@ function Ticker({ status }: { status: Status }) {
   );
 }
 
+const icon = (d: string) => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d={d} />
+  </svg>
+);
+
+const FEATURES = [
+  { title: "On your phone first", text: "A Telegram message the moment a story starts rising, with a link to its briefing.",
+    icon: icon("M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0") },
+  { title: "Only your beat", text: "Pick topics like \"UK politics\". Peak matches by meaning and learns from your taps.",
+    icon: icon("M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z") },
+  { title: "Who's covered it yet", text: "See if Reuters, AP, the Guardian, Sky News and 14 more have posted it, plus outlets you add.",
+    icon: icon("M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9c0-1.1.9-2 2-2h2M18 14h-8M15 18h-5M10 6h8v4h-8z") },
+  { title: "You choose how many", text: "Only the surest stories, or everything. Spam and bot posts are filtered out first.",
+    icon: icon("M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6") },
+];
+
 export default function Home() {
   const replay = useReplay();
   const { data, error } = usePoll<Data>(withReplay("/api/trends", replay));
@@ -92,6 +109,26 @@ export default function Home() {
           Peak reads every English post on Bluesky as it&apos;s written, spots stories the moment they start rising,
           explains each in one line, and tells you if it&apos;s still growing.
         </p>
+        <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
+          <Link href="/signup" className="group inline-flex items-center gap-2 rounded-full bg-signal px-7 py-4 text-base font-semibold text-white shadow-[0_8px_24px_-8px_rgb(255_74_28/0.7)] transition hover:-translate-y-0.5 hover:bg-signal/90">
+            Get alerts free <span aria-hidden className="transition group-hover:translate-x-0.5">→</span>
+          </Link>
+          <span className="text-sm text-muted">Takes a minute. Alerts arrive on Telegram.</span>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-5 pb-10 md:px-8" aria-label="What you get">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
+          {FEATURES.map((f, i) => (
+            <div key={f.title} className="rise-in flex gap-4 rounded-3xl border border-line bg-card p-4 sm:block sm:p-5" style={{ animationDelay: `${i * 60}ms` }}>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-signal-soft text-signal">{f.icon}</span>
+              <div>
+                <h3 className="font-bold tracking-tight sm:mt-4">{f.title}</h3>
+                <p className="mt-0.5 text-sm leading-snug text-muted sm:mt-1 sm:leading-relaxed">{f.text}</p>
+              </div>
+            </div>
+          ))}
+        </div>
       </section>
 
       {status && <Ticker status={status} />}
@@ -131,8 +168,8 @@ export default function Home() {
         <div className="mx-auto grid max-w-6xl gap-8 px-5 py-14 md:grid-cols-3 md:px-8">
           {[
             ["01", "Reads everything", "Every English post on Bluesky, about 30 a second, counted word by word in MongoDB Atlas."],
-            ["02", "Spots the rise", "When a word is used far more than normal for two minutes in a row, Peak flags it and AI explains it in one line."],
-            ["03", "Predicts the peak", "Peak fits the curve so far and tells you when the story will be at its busiest, then grades itself."],
+            ["02", "Spots the surprise", "Each word learns its own normal. When one is used far more than its normal allows, Peak flags it, filters out bots, and AI explains it in one line."],
+            ["03", "Tells you where it's heading", "Still growing, holding steady or slowing, judged against the story's own ups and downs, plus which outlets have covered it."],
           ].map(([n, h, p]) => (
             <div key={n}>
               <p className="num text-sm text-signal">{n}</p>
