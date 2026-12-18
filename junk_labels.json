@@ -1,0 +1,1169 @@
+{
+"about": "97 flags from the recordings of 14, 15 and 18 Dec 2026, labelled by reading their posts: y_junk 1 = bot/spam/automated, 0 = people talking (The Archers, Bluesky's edit button, the Alex Pretti murder charge, 'morning', Pokemon chat). Made by experiments/junk_v2_test.py.",
+"rows": [
+{
+"term": "iembot",
+"minute": "2026-12-14T16:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.714,
+"voices": 0.381,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "iembot additional",
+"minute": "2026-12-14T16:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.714,
+"voices": 0.381,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "mon",
+"minute": "2026-12-14T16:47:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.542,
+"voices": 0.322,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.017
+}
+},
+{
+"term": "additional details",
+"minute": "2026-12-14T16:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.763,
+"voices": 0.508,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "area forecast",
+"minute": "2026-12-14T17:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.107,
+"clock": 1,
+"shared": 0.0,
+"hashtags": 0.143
+}
+},
+{
+"term": "discussion afd",
+"minute": "2026-12-14T17:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.107,
+"clock": 1,
+"shared": 0.0,
+"hashtags": 0.143
+}
+},
+{
+"term": "forecast discussion",
+"minute": "2026-12-14T17:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.107,
+"clock": 1,
+"shared": 0.0,
+"hashtags": 0.143
+}
+},
+{
+"term": "issues area",
+"minute": "2026-12-14T17:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.107,
+"clock": 1,
+"shared": 0.0,
+"hashtags": 0.143
+}
+},
+{
+"term": "forecast",
+"minute": "2026-12-14T17:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.857,
+"voices": 0.086,
+"clock": 1,
+"shared": 0.0,
+"hashtags": 0.114
+}
+},
+{
+"term": "afd",
+"minute": "2026-12-14T17:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.903,
+"voices": 0.097,
+"clock": 1,
+"shared": 0.0,
+"hashtags": 0.129
+}
+},
+{
+"term": "additional",
+"minute": "2026-12-14T17:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.675,
+"voices": 0.5,
+"clock": 1,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "details",
+"minute": "2026-12-14T17:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.583,
+"voices": 0.438,
+"clock": 2,
+"shared": 0.01,
+"hashtags": 0.073
+}
+},
+{
+"term": "#thearchers",
+"minute": "2026-12-14T19:06:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.0,
+"voices": 0.242,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 1.03
+}
+},
+{
+"term": "iembot",
+"minute": "2026-12-15T05:27:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.8,
+"voices": 0.2,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "iembot additional",
+"minute": "2026-12-15T05:27:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.8,
+"voices": 0.2,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "area forecast",
+"minute": "2026-12-15T05:27:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.235
+}
+},
+{
+"term": "discussion afd",
+"minute": "2026-12-15T05:27:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.235
+}
+},
+{
+"term": "issues area",
+"minute": "2026-12-15T05:27:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.235
+}
+},
+{
+"term": "dec",
+"minute": "2026-12-15T05:27:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.554,
+"voices": 0.214,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.732
+}
+},
+{
+"term": "forecast discussion",
+"minute": "2026-12-15T05:27:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.235
+}
+},
+{
+"term": "afd",
+"minute": "2026-12-15T05:27:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.235
+}
+},
+{
+"term": "forecast",
+"minute": "2026-12-15T05:27:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.85,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.3
+}
+},
+{
+"term": "tue",
+"minute": "2026-12-15T05:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.849,
+"voices": 0.491,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.038
+}
+},
+{
+"term": "additional details",
+"minute": "2026-12-15T05:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.875,
+"voices": 0.6,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.025
+}
+},
+{
+"term": "additional",
+"minute": "2026-12-15T05:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.843,
+"voices": 0.59,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.072
+}
+},
+{
+"term": "details",
+"minute": "2026-12-15T05:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.778,
+"voices": 0.544,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.078
+}
+},
+{
+"term": "discussion",
+"minute": "2026-12-15T06:07:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.923,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.154
+}
+},
+{
+"term": "area",
+"minute": "2026-12-15T06:07:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.706,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.353
+}
+},
+{
+"term": "articles found",
+"minute": "2026-12-15T06:45:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.733,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "tue utc",
+"minute": "2026-12-15T06:45:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.733,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "articles",
+"minute": "2026-12-15T06:45:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.55,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "utc",
+"minute": "2026-12-15T06:46:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.6,
+"voices": 0.04,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.08
+}
+},
+{
+"term": "report high",
+"minute": "2026-12-15T06:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.764,
+"clock": 1,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "climate report",
+"minute": "2026-12-15T06:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.764,
+"clock": 1,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "climate",
+"minute": "2026-12-15T07:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.958,
+"voices": 0.754,
+"clock": 2,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "precip",
+"minute": "2026-12-15T07:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.788,
+"clock": 2,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "low",
+"minute": "2026-12-15T07:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.911,
+"voices": 0.726,
+"clock": 2,
+"shared": 0.0,
+"hashtags": 0.008
+}
+},
+{
+"term": "depth",
+"minute": "2026-12-15T07:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.955,
+"voices": 0.523,
+"clock": 2,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "snow depth",
+"minute": "2026-12-15T07:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.548,
+"clock": 2,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "issues",
+"minute": "2026-12-15T11:27:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.745,
+"voices": 0.064,
+"clock": 6,
+"shared": 0.0,
+"hashtags": 0.234
+}
+},
+{
+"term": "cst",
+"minute": "2026-12-15T11:27:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.765,
+"voices": 0.0,
+"clock": 4,
+"shared": 0.0,
+"hashtags": 0.647
+}
+},
+{
+"term": "morning",
+"minute": "2026-12-15T14:49:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.159,
+"voices": 0.032,
+"clock": 1,
+"shared": 0.0,
+"hashtags": 0.556
+}
+},
+{
+"term": "iembot",
+"minute": "2026-12-15T16:07:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.714,
+"voices": 0.371,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.2
+}
+},
+{
+"term": "iembot additional",
+"minute": "2026-12-15T16:07:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.714,
+"voices": 0.371,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.2
+}
+},
+{
+"term": "tue",
+"minute": "2026-12-15T16:07:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.676,
+"voices": 0.353,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.382
+}
+},
+{
+"term": "edit",
+"minute": "2026-12-15T17:41:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.22
+}
+},
+{
+"term": "area forecast",
+"minute": "2026-12-15T17:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.279
+}
+},
+{
+"term": "discussion afd",
+"minute": "2026-12-15T17:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.279
+}
+},
+{
+"term": "forecast discussion",
+"minute": "2026-12-15T17:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.279
+}
+},
+{
+"term": "issues area",
+"minute": "2026-12-15T17:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.279
+}
+},
+{
+"term": "afd",
+"minute": "2026-12-15T17:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.977,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.273
+}
+},
+{
+"term": "additional details",
+"minute": "2026-12-15T17:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.789,
+"voices": 0.333,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "forecast",
+"minute": "2026-12-15T17:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.978,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.348
+}
+},
+{
+"term": "discussion",
+"minute": "2026-12-15T17:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.827,
+"voices": 0.019,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.327
+}
+},
+{
+"term": "additional",
+"minute": "2026-12-15T17:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.703,
+"voices": 0.297,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "issues",
+"minute": "2026-12-15T17:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.65,
+"voices": 0.05,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.175
+}
+},
+{
+"term": "dec",
+"minute": "2026-12-15T17:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.649,
+"voices": 0.181,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.383
+}
+},
+{
+"term": "area",
+"minute": "2026-12-15T17:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.754,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.368
+}
+},
+{
+"term": "editing",
+"minute": "2026-12-15T17:55:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.128,
+"voices": 0.064,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.043
+}
+},
+{
+"term": "#thearchers",
+"minute": "2026-12-15T19:06:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.0,
+"voices": 0.355,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 1.0
+}
+},
+{
+"term": "charged",
+"minute": "2026-12-15T19:50:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.387,
+"voices": 0.048,
+"clock": 1,
+"shared": 0.306,
+"hashtags": 0.097
+}
+},
+{
+"term": "alex pretti",
+"minute": "2026-12-15T19:52:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.465,
+"voices": 0.127,
+"clock": 0,
+"shared": 0.282,
+"hashtags": 0.113
+}
+},
+{
+"term": "alex",
+"minute": "2026-12-15T19:52:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.375,
+"voices": 0.102,
+"clock": 1,
+"shared": 0.227,
+"hashtags": 0.148
+}
+},
+{
+"term": "pretti",
+"minute": "2026-12-15T19:52:00+00:00",
+"y_junk": 0,
+"features": {
+"copy": 0.488,
+"voices": 0.105,
+"clock": 0,
+"shared": 0.337,
+"hashtags": 0.093
+}
+},
+{
+"term": "wang",
+"minute": "2026-12-18T06:40:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.0,
+"voices": 0.857,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "articles",
+"minute": "2026-12-18T06:40:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.611,
+"voices": 0.056,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.278
+}
+},
+{
+"term": "yang",
+"minute": "2026-12-18T06:40:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.0,
+"voices": 0.703,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "zhang",
+"minute": "2026-12-18T06:40:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.0,
+"voices": 0.862,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "articles found",
+"minute": "2026-12-18T06:40:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.733,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "fri utc",
+"minute": "2026-12-18T06:40:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.733,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "reasoning",
+"minute": "2026-12-18T06:40:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.0,
+"voices": 0.588,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "climate report",
+"minute": "2026-12-18T06:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.781,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "report high",
+"minute": "2026-12-18T06:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.781,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "fri",
+"minute": "2026-12-18T06:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.91,
+"voices": 0.51,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 0.09
+}
+},
+{
+"term": "#boobs",
+"minute": "2026-12-18T08:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.107,
+"voices": 0.071,
+"clock": 1,
+"shared": 0.036,
+"hashtags": 18.607
+}
+},
+{
+"term": "#nipples",
+"minute": "2026-12-18T08:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 16.2
+}
+},
+{
+"term": "#naturalbody",
+"minute": "2026-12-18T08:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 18.455
+}
+},
+{
+"term": "#naturalboobs",
+"minute": "2026-12-18T08:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 16.5
+}
+},
+{
+"term": "#curvy",
+"minute": "2026-12-18T08:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 16.4
+}
+},
+{
+"term": "#chubby",
+"minute": "2026-12-18T08:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 16.2
+}
+},
+{
+"term": "#nakedatwork",
+"minute": "2026-12-18T08:48:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 13.375
+}
+},
+{
+"term": "#titsout",
+"minute": "2026-12-18T08:48:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.0,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 14.667
+}
+},
+{
+"term": "iembot",
+"minute": "2026-12-18T09:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.923,
+"voices": 0.231,
+"clock": 3,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "iembot additional",
+"minute": "2026-12-18T09:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.923,
+"voices": 0.231,
+"clock": 3,
+"shared": 0.0,
+"hashtags": 0.0
+}
+},
+{
+"term": "additional details",
+"minute": "2026-12-18T09:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.949,
+"voices": 0.441,
+"clock": 3,
+"shared": 0.017,
+"hashtags": 2.61
+}
+},
+{
+"term": "details",
+"minute": "2026-12-18T09:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.773,
+"voices": 0.427,
+"clock": 3,
+"shared": 0.013,
+"hashtags": 2.187
+}
+},
+{
+"term": "additional",
+"minute": "2026-12-18T09:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.875,
+"voices": 0.406,
+"clock": 3,
+"shared": 0.016,
+"hashtags": 2.484
+}
+},
+{
+"term": "area forecast",
+"minute": "2026-12-18T11:27:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.03,
+"clock": 5,
+"shared": 0.0,
+"hashtags": 0.182
+}
+},
+{
+"term": "discussion afd",
+"minute": "2026-12-18T11:27:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.03,
+"clock": 5,
+"shared": 0.0,
+"hashtags": 0.182
+}
+},
+{
+"term": "issues area",
+"minute": "2026-12-18T11:27:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.03,
+"clock": 5,
+"shared": 0.0,
+"hashtags": 0.182
+}
+},
+{
+"term": "forecast discussion",
+"minute": "2026-12-18T11:27:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 1.0,
+"voices": 0.03,
+"clock": 5,
+"shared": 0.0,
+"hashtags": 0.182
+}
+},
+{
+"term": "afd",
+"minute": "2026-12-18T11:27:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.868,
+"voices": 0.026,
+"clock": 5,
+"shared": 0.0,
+"hashtags": 0.158
+}
+},
+{
+"term": "forecast",
+"minute": "2026-12-18T11:27:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.892,
+"voices": 0.027,
+"clock": 5,
+"shared": 0.0,
+"hashtags": 0.162
+}
+},
+{
+"term": "area",
+"minute": "2026-12-18T11:27:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.892,
+"voices": 0.027,
+"clock": 5,
+"shared": 0.0,
+"hashtags": 0.378
+}
+},
+{
+"term": "discussion",
+"minute": "2026-12-18T11:27:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.943,
+"voices": 0.029,
+"clock": 5,
+"shared": 0.0,
+"hashtags": 0.171
+}
+},
+{
+"term": "issues",
+"minute": "2026-12-18T11:47:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.725,
+"voices": 0.118,
+"clock": 5,
+"shared": 0.0,
+"hashtags": 0.118
+}
+},
+{
+"term": "#cute",
+"minute": "2026-12-18T12:50:00+00:00",
+"y_junk": 1,
+"features": {
+"copy": 0.933,
+"voices": 0.0,
+"clock": 0,
+"shared": 0.0,
+"hashtags": 18.2
+}
+}
+]
+}

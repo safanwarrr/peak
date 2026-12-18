@@ -325,7 +325,7 @@ class Bot:
                  "", f"<b>{escape(t['title'])}</b>", escape(t.get("one_line") or ""), "",
                  f"Spotted by Peak at {since}. {escape(newsrooms.summary_line(cov, own))}"]
         if t.get("campaign"):
-            lines.append("⚠️ Possible coordinated campaign: many near-identical posts. Check sources.")
+            lines.append("⚠️ Possible bots or a coordinated campaign: many similar posts. Check sources.")
         return "\n".join(lines)
 
     def buttons(self, t, has_beats):

@@ -30,7 +30,7 @@ function briefingText(t: TrendDetail, now: string) {
       : `Not yet posted by any of the ${OUTLET_COUNT} news outlets Peak watches on Bluesky.`) : "",
     "",
     t.firstPost ? `First post Peak saw: ${t.firstPost.name}${t.firstPost.handle ? ` (@${t.firstPost.handle})` : ""} at ${hm(t.firstPost.time)}: "${t.firstPost.text.replace(/\s+/g, " ").slice(0, 180)}" ${t.firstPost.url}` : "",
-    t.campaign ? "Warning: possible coordinated campaign (many near-identical posts from different accounts)." : "",
+    t.campaign ? "Warning: possible bots or a coordinated campaign (many similar posts). Check sources." : "",
     "",
     "Most-shared posts:",
     ...t.posts.slice(0, 3).map((p) => `- ${p.name}${p.handle ? ` (@${p.handle})` : ""}: "${p.text.replace(/\s+/g, " ").slice(0, 180)}" ${p.url}`),
@@ -130,7 +130,7 @@ export default function Briefing() {
 
             {t.campaign && (
               <div className="mt-4 rounded-2xl border-2 border-amber-400/60 bg-amber-50 px-5 py-4 text-[15px]">
-                <b>Possible coordinated campaign.</b> Some of these posts are near-identical, from different accounts.
+                <b>Possible bots or a coordinated campaign.</b> Many of these posts look alike. Check sources before using it.
                 {" "}Check the sources before reporting it as a real trend.
               </div>
             )}

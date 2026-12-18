@@ -1,18 +1,23 @@
-"""Junk filter, no AI: tells bots, copy-paste runs and scheduled posts apart from real stories.
+"""Junk filter, no AI: tells bots, copy-paste runs, spam and scheduled posts apart from people talking.
 
-Three signals for each flagged word, from its posts in the last few minutes:
-  copy   share of posts that are near-copies of another post (same words, numbers ignored)
-  voices share of posts from accounts posting the word again and again
-  clock  earlier hours in which the same word also burst at the same minute past the hour (0-6)
+Five signals for each flagged word, from its posts in the last few minutes:
+  copy      share of posts that are near-copies of another post (same words, numbers ignored)
+  voices    share of posts from accounts posting the word again and again
+  clock     earlier hours in which the same word also burst at the same minute past the hour (0-6)
+  shared    share of posts that are near-copies carrying a link, from different accounts: people passing on
+            the same article. Bots copy too, but rarely from many accounts with a news link. (Added after the
+            old filter binned the Alex Pretti murder-charge story because many people shared one headline.)
+  hashtags  hashtags per post (spam stuffs 15-20)
 
-No cut-offs fixed by us:
-  1. A two-group Gaussian mixture model finds the natural split between junk and real in these signals,
-     re-fitted on every flag Peak has scored (seeded with the 59 flags from the recorded hours).
-  2. Once journalists have pressed "Not a story" / "Useful" enough times, logistic regression trained on
-     their verdicts takes over.
-A word that bursts at the same time in at least half of the last 6 hours is on a schedule, so it's junk.
-A story that isn't junk but has even a 1-in-100 chance of belonging to the copy-paste group is still shown,
-with a "possible coordinated campaign" warning."""
+Logistic regression, trained on 97 flags from the recordings labelled by reading their posts (junk_labels.json),
+plus journalists' "Not a story" / "Useful" votes (logged-in or Telegram only). Leave-one-out on the 97: all 10
+real stories kept (the old mixture model kept 5), 66 of 87 junk removed (most of the rest is porn spam, which
+the adult-content check hides). C=3 and the 0.9 cut were picked on the same 97, so expect a little worse.
+
+The hide rule is cost-sensitive (Bayes decision theory): hiding real news costs far more than showing a bot, so a
+story is hidden only when P(junk) > 0.9 (worth it if hiding a real story is 9x worse). Between 0.75 and 0.9 it is
+shown with a "possible bots" warning. A word that bursts at the same time in at least half of the last 6 hours
+is on a schedule, so it's junk."""
 import json
 import os
 import re
@@ -21,8 +26,11 @@ from datetime import timedelta
 
 import numpy as np
 
-SEED_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "junk_seed.json")
-MIN_FEEDBACK = 20        # verdicts needed (at least 5 of each kind) before journalists' feedback takes over
+LABELS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "junk_labels.json")
+HIDE_ABOVE = 0.9         # hide only when this sure it's junk (hiding real news is the costly mistake)
+WARN_ABOVE = 0.75        # shown, with a "possible bots" warning (real stories scored <= 0.73, leftover junk mostly 0.8-0.9)
+C = 3.0                  # regularisation, chosen by leave-one-out on the labelled flags
+URL = re.compile(r"\b(?:https?://)?((?:[a-z0-9-]+\.)+[a-z]{2,})/", re.I)
 
 
 def _words(text):
@@ -54,63 +62,63 @@ def clock_hours(db, term, minute, hours=6):
     return hits
 
 
+def shared_share(posts):
+    """Share of posts that are near-copies carrying a link, counted once per account: people passing on an article."""
+    sets = [_words(p["text"]) for p in posts]
+    accts = set()
+    for i, a in enumerate(sets):
+        if a and (posts[i].get("link") or URL.search(posts[i]["text"])) and \
+                any(j != i and b and len(a & b) / len(a | b) >= 0.6 for j, b in enumerate(sets)):
+            accts.add(posts[i]["did"])
+    return len(accts) / max(1, len(posts))
+
+
 def features(posts, clock):
-    """posts: [{did, text}] for the word in the last few minutes."""
+    """posts: [{did, text, link}] for the word in the last few minutes."""
     return {"copy": round(copy_share([p["text"] for p in posts]), 3),
             "voices": round(voices_share([p["did"] for p in posts]), 3),
-            "clock": int(clock)}
+            "clock": int(clock),
+            "shared": round(shared_share(posts), 3),
+            "hashtags": round(sum(len(re.findall(r"#\w+", p["text"])) for p in posts) / max(1, len(posts)), 3)}
 
 
 def _x(f):
-    return [f["copy"], f["voices"], min(f["clock"], 6) / 6]
+    return [f["copy"], f["voices"], min(f["clock"], 6) / 6, f.get("shared", 0.0), min(f.get("hashtags", 0.0), 10) / 10]
 
 
 class Judge:
-    """Decides junk / real / possible campaign. Re-learns from the database each time it's asked to refresh."""
+    """Decides junk / real / possible bots. Re-learns from the labels and journalists' votes on each refresh."""
 
     def __init__(self, db=None):
         self.db = db
-        self.how = "tested cut-offs"
-        self.gmm = self.lr = None
         self.refresh()
 
     def refresh(self):
-        rows = json.load(open(SEED_FILE)) if os.path.exists(SEED_FILE) else []
-        if self.db is not None:
-            rows += [r["features"] for r in self.db.junk_scores.find({}, {"features": 1})]
-        if len(rows) >= 20:
-            from sklearn.mixture import GaussianMixture
-            X = np.array([_x(r) for r in rows])
-            g = GaussianMixture(2, covariance_type="diag", random_state=0, reg_covar=1e-3).fit(X)
-            self.junk_c = int(np.argmax(g.means_[:, 0]))          # the group with more copy-paste is junk
-            self.gmm, self.how = g, f"mixture model ({len(rows)} stories)"
+        from sklearn.linear_model import LogisticRegression
+        rows = json.load(open(LABELS_FILE))["rows"]
+        X = [_x(r["features"]) for r in rows]
+        y = [r["y_junk"] for r in rows]
+        n_votes = 0
         if self.db is not None:
             from db import get_db   # journalists' verdicts always live in the main database
-            fb = list(get_db().feedback.find({"kind": {"$in": ["not_story", "useful"]}, "features": {"$ne": None},
-                                              "learn": {"$ne": False}}))   # anonymous website votes don't teach it
-            n_junk = sum(f["kind"] == "not_story" for f in fb)
-            if len(fb) >= MIN_FEEDBACK and min(n_junk, len(fb) - n_junk) >= 5:
-                from sklearn.linear_model import LogisticRegression
-                X = np.array([_x(f["features"]) for f in fb])
-                y = np.array([f["kind"] == "not_story" for f in fb])
-                self.lr, self.how = LogisticRegression().fit(X, y), f"journalists' feedback ({len(fb)} verdicts)"
+            fb = get_db().feedback.find({"kind": {"$in": ["not_story", "useful"]}, "features": {"$ne": None},
+                                         "learn": {"$ne": False}})   # anonymous website votes don't teach it
+            for f in fb:
+                X.append(_x(f["features"])); y.append(int(f["kind"] == "not_story")); n_votes += 1
+        self.lr = LogisticRegression(C=C, max_iter=5000).fit(np.array(X), np.array(y))
+        self.how = f"logistic regression ({len(rows)} labelled flags" + (f" + {n_votes} journalist votes)" if n_votes else ")")
         return self
 
     def junk_probability(self, f):
-        x = np.array([_x(f)])
-        if self.lr is not None:
-            return float(self.lr.predict_proba(x)[0, 1])
-        if self.gmm is not None:
-            return float(self.gmm.predict_proba(x)[0, self.junk_c])
-        return 1.0 if (f["copy"] >= 0.5 or f["voices"] >= 0.5 or f["clock"] >= 2) else 0.0
+        return float(self.lr.predict_proba(np.array([_x(f)]))[0, 1])
 
     def verdict(self, f):
         p = self.junk_probability(f)
         if f["clock"] >= 3:   # burst at this time in at least half of the last 6 hours: it runs on a schedule
             p = max(p, 0.99)
-        if p > 0.5:
+        if p > HIDE_ABOVE:
             reasons = [r for r, on in (("copy-paste posts", f["copy"] >= 0.5), ("the same accounts posting it again and again", f["voices"] >= 0.5),
-                                       ("posts on a schedule", f["clock"] >= 3)) if on] or ["looks automated"]
+                                       ("posts on a schedule", f["clock"] >= 3), ("hashtag spam", f.get("hashtags", 0) >= 8)) if on] or ["looks automated"]
             return {"junk": True, "p_junk": round(p, 3), "why": ", ".join(reasons), "by": self.how}
-        # even a 1-in-100 chance of belonging to the copy-paste group earns a warning (the story is still shown)
-        return {"junk": False, "p_junk": round(p, 3), "campaign": p > 0.01, "by": self.how}
+        # not sure enough to hide: shown, with a "possible bots" warning when it leans junk
+        return {"junk": False, "p_junk": round(p, 3), "campaign": p > WARN_ABOVE, "by": self.how}
