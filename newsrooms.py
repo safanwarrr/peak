@@ -52,8 +52,10 @@ class Recorder:
     """Saves outlet posts from the firehose to db.outlet_posts, on its own thread so the reader never waits."""
 
     def __init__(self, db, expire=True):
-        self.dids = outlet_dids()
+        self.default = outlet_dids()
+        self.dids = dict(self.default)
         self.q = queue.Queue()
+        threading.Thread(target=self._follow_custom, daemon=True).start()
         db.outlet_posts.create_index("time")
         if expire:
             db.outlet_posts.create_index("saved_at", expireAfterSeconds=3 * 24 * 3600)
@@ -66,6 +68,25 @@ class Recorder:
             self.q.put({"_id": post["uri"], "outlet": name, "text": post["text"], "link": post.get("link") or "",
                         "time": datetime.fromtimestamp(post["time_us"] / 1e6, timezone.utc),
                         "saved_at": datetime.now(timezone.utc), "url": web_url(post["uri"])})
+
+    def _follow_custom(self):
+        """Every minute, also watch the outlets journalists added in the Telegram bot (/outlet)."""
+        import time
+        import jetstream
+        from db import get_db
+        subs = get_db().telegram_subscribers
+        while True:
+            try:
+                extra = {o["did"]: o["name"] for s in subs.find({"outlets": {"$exists": True}}, {"outlets": 1})
+                         for o in s.get("outlets", [])}
+                new = {**self.default, **extra}
+                if set(new) != set(self.dids):
+                    print(f"[newsrooms] now watching {len(new)} outlets ({len(extra)} added by journalists)")
+                self.dids = new
+                jetstream.KEEP_DIDS.update(new)
+            except Exception as e:
+                print(f"[newsrooms] couldn't read journalists' outlets: {e!r}")
+            time.sleep(60)
 
     def _save(self, db):
         while True:
@@ -135,9 +156,27 @@ def start(db, expire=True):
     return rec
 
 
-def summary_line(cov):
-    """One line for the phone alert."""
+def summary_line(cov, own=()):
+    """One line for the phone alert. own: names of the outlets this journalist added."""
+    names = {c["outlet"] for c in cov}
+    mine = [o for o in own if o not in names]
     if not cov:
-        return f"None of the {len(OUTLETS)} news outlets Peak watches (Reuters, AP, the Guardian…) has posted it yet."
-    first = cov[0]
-    return f"Already posted by {first['outlet']}" + (f" and {len(cov) - 1} more" if len(cov) > 1 else "") + "."
+        line = f"None of the {len(OUTLETS)} news outlets Peak watches (Reuters, AP, the Guardian…) has posted it yet."
+    else:
+        first = cov[0]
+        line = f"Already posted by {first['outlet']}" + (f" and {len(cov) - 1} more" if len(cov) > 1 else "") + "."
+    if mine:
+        line += " Not yet by your outlets: " + ", ".join(mine) + "."
+    return line
+
+
+def resolve(handle):
+    """A Bluesky handle -> (did, display name), or None."""
+    handle = handle.strip().lstrip("@").lower()
+    try:
+        url = "https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=" + urllib.parse.quote(handle)
+        with urllib.request.urlopen(url, timeout=8) as r:
+            d = json.loads(r.read(), strict=False)
+        return d["did"], d.get("displayName") or d["handle"]
+    except Exception:
+        return None

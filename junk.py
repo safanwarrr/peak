@@ -85,7 +85,8 @@ class Judge:
             self.junk_c = int(np.argmax(g.means_[:, 0]))          # the group with more copy-paste is junk
             self.gmm, self.how = g, f"mixture model ({len(rows)} stories)"
         if self.db is not None:
-            fb = list(self.db.feedback.find({"kind": {"$in": ["not_story", "useful"]}, "features": {"$exists": True}}))
+            from db import get_db   # journalists' verdicts always live in the main database
+            fb = list(get_db().feedback.find({"kind": {"$in": ["not_story", "useful"]}, "features": {"$exists": True}}))
             n_junk = sum(f["kind"] == "not_story" for f in fb)
             if len(fb) >= MIN_FEEDBACK and min(n_junk, len(fb) - n_junk) >= 5:
                 from sklearn.linear_model import LogisticRegression

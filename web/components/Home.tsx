@@ -75,7 +75,12 @@ export default function Home() {
     <main className="flex-1">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5 md:px-8">
         <Logo replay={replay} />
-        <LiveBadge status={data ? status : undefined} />
+        <div className="flex items-center gap-3">
+          <Link href="/join" className="hidden rounded-full bg-ink px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-ink/85 sm:inline-block">
+            Get alerts on your phone
+          </Link>
+          <LiveBadge status={data ? status : undefined} />
+        </div>
       </header>
 
       <section className="mx-auto max-w-6xl px-5 pt-8 pb-10 md:px-8 md:pt-14">

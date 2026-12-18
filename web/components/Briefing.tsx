@@ -68,6 +68,11 @@ export default function Briefing() {
   const replay = useReplay();
   const { data, error } = usePoll<Data>(withReplay(`/api/trends/${id}`, replay), 15_000);
   const [copied, setCopied] = useState(false);
+  const [verdict, setVerdict] = useState<string | null>(null);
+  const tell = async (kind: "not_story" | "useful") => {
+    const r = await fetch("/api/feedback", { method: "POST", body: JSON.stringify({ id, kind, replay }) }).catch(() => null);
+    setVerdict(r?.ok ? (kind === "useful" ? "Thanks: Peak will look for more like this." : "Thanks: Peak's junk filter will learn from that.") : "Couldn't send that, try again.");
+  };
   const t = data?.trend;
   const status = data?.status ?? null;
 
@@ -195,6 +200,13 @@ export default function Briefing() {
                 {copied ? "Copied ✓" : "Copy briefing"}
               </button>
               <span className="text-xs text-muted">Words Peak is tracking: {t.words.join(", ")}</span>
+            </div>
+            <div className="mt-6 flex flex-wrap items-center gap-2 text-sm">
+              {verdict ? <span className="text-muted">{verdict}</span> : <>
+                <span className="text-muted">Was this worth your time?</span>
+                <button onClick={() => tell("useful")} className="rounded-full border border-line px-3 py-1.5 hover:border-ink/40">👍 Useful</button>
+                <button onClick={() => tell("not_story")} className="rounded-full border border-line px-3 py-1.5 hover:border-ink/40">🚫 Not a story</button>
+              </>}
             </div>
           </article>
         )}
