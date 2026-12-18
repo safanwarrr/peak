@@ -24,7 +24,7 @@ bf = minutes("data/backfill_20261215_0510_1526.jsonl", "bf15")
 learner = slow.SlowDetector(profile_file=PROF)
 for m, counts, n in bf: learner.update(counts, n, m)
 learner._learn_hour(None)
-print("profile hours:", sorted(learner.profile, key=int))
+print("profile hours:", sorted(k for k in learner.profile if not k.startswith("w")))
 grid = [(k, h) for k in (2.0, 3.0) for h in (5.0, 10.0, 20.0, 40.0)] if len(sys.argv) < 2 else [tuple(map(float, sys.argv[1:3]))]
 for k, h in grid:
     res = {}
