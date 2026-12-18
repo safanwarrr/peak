@@ -193,7 +193,7 @@ Results: ✅ pass · ❌ fail · ⚠️ works but with a weakness · ⏭️ not 
 11. Password reset: a one-time link (30 min) **sent by the Telegram bot** to the linked chat (free, no email service needed); email via Resend's free tier only for accounts without Telegram. "Delete my account" button, after you confirm: wipes the account, its logins, its Telegram link and its saved taps.
 12. Trim spaces round emails on the server and normalise look-alike characters (Unicode NFKC, e.g. a full-width ＠); the long-password message becomes "Use at most 200 characters"; long names and topics wrap instead of pushing the page sideways.
 13. Fix the "Offline" badge on unknown story links. The story API returns Peak's live status separately from the story, so a missing story no longer clears it.
-14. Hide stories from before the junk filter (the weather-bot story).
+14. Re-check every saved story with the current junk filter, and again whenever it's retrained; anything it now calls junk is **hidden, not deleted**, so a wrong call can be undone (fixes the weather-bot story).
 15. Pause about 40 ms between alerts so Telegram never refuses them.
 16. Website votes: limit one vote per story per device, and let the junk filter learn only from logged-in or Telegram votes.
 17. Decide whether replays should alert real followers.
