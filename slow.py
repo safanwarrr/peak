@@ -9,8 +9,10 @@
    hours of blocks, the chance its rate changed recently and went up. Too slow for every word, so it only
    checks the few words CUSUM flags.
 3. Seasonal baseline (seasonal-naive forecasting): words like "morning" rise every day as another continent wakes
-   up. Each word's share is also remembered per hour of the day (data/slow_profile.json, kept across restarts),
-   and the expected count is the higher of the slow baseline and what this hour usually has.
+   up, and words like "happy friday" rise every Friday. Each word's share is remembered per hour of the day and
+   per hour of the week (seasonal exponential smoothing, the seasonal part of Holt-Winters; data/slow_profile.json,
+   kept across restarts), and the expected count is the highest of the slow baseline, what this hour usually has,
+   and what this hour of this weekday usually has. The weekly part needs a week of running before it helps.
 K and H were chosen on the recordings of 15 and 18 Dec (experiments/slow_test.py)."""
 import json
 import os
@@ -42,16 +44,16 @@ class SlowDetector:
         self.profile = {}    # hour of day (str) -> {word: share of posts in that hour}
         if profile_file and os.path.exists(profile_file):
             self.profile = json.load(open(profile_file))
-        self.hour, self.hour_counts, self.hour_n = None, defaultdict(int), 0
+        self.hour, self.weekday, self.hour_counts, self.hour_n = None, None, defaultdict(int), 0
 
     def _learn_hour(self, minute):
-        """Fold the finished hour into that hour's profile, and save it."""
-        h = str(self.hour)
-        old = self.profile.get(h, {})
+        """Fold the finished hour into its hour-of-day profile ("13") and hour-of-week profile ("w4-13", Friday 13:00)."""
         n = max(self.hour_n, 1)
         new = {t: x / n for t, x in self.hour_counts.items() if x >= 3}
-        merged = {t: (1 - PROFILE_RATE) * old.get(t, 0.0) + PROFILE_RATE * new.get(t, 0.0) for t in set(old) | set(new)}
-        self.profile[h] = {t: round(v, 8) for t, v in merged.items() if v * n >= 1}
+        for key in (str(self.hour), f"w{self.weekday}-{self.hour}"):
+            old = self.profile.get(key, {})
+            merged = {t: (1 - PROFILE_RATE) * old.get(t, 0.0) + PROFILE_RATE * new.get(t, 0.0) for t in set(old) | set(new)}
+            self.profile[key] = {t: round(v, 8) for t, v in merged.items() if v * n >= 1}
         if self.profile_file:
             os.makedirs(os.path.dirname(self.profile_file), exist_ok=True)
             tmp = self.profile_file + ".tmp"
@@ -67,7 +69,7 @@ class SlowDetector:
         if minute is not None:
             if self.hour is not None and minute.hour != self.hour:
                 self._learn_hour(minute)
-            self.hour = minute.hour
+            self.hour, self.weekday = minute.hour, minute.weekday()
             for t, x in counts.items():
                 self.hour_counts[t] += x
             self.hour_n += n_posts
@@ -89,7 +91,8 @@ class SlowDetector:
                 if x >= 3:
                     self.share[t] = x / N
                 continue
-            seasonal = self.profile.get(str(self.hour), {}).get(t, 0.0)
+            seasonal = max(self.profile.get(str(self.hour), {}).get(t, 0.0),
+                           self.profile.get(f"w{self.weekday}-{self.hour}", {}).get(t, 0.0))
             mu = max(s0, seasonal) * N
             h = self.hist[t]
             h.append((x, N))
@@ -118,7 +121,7 @@ class SlowDetector:
                     self.flagged.add(t)
                     out.append({"term": t, "count": int(x), "baseline": round(mu, 2), "kind": "slow",
                                 "cusum": round(self.S[t], 1), "p_change": round(p, 3),
-                                # noisier than minute spikes (Friday-only words flag until a week of profile is
+                                # noisier than minute spikes (Friday-only words flag until the weekly profile has
                                 # learned), so slow stories go to journalists who chose "More" (10%) or "Everything"
                                 "level": 0.10, "z": None, "p": 1 - p})
         return out
