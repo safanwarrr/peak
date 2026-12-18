@@ -69,6 +69,7 @@ export default function AuthForm({ mode }: { mode: "signup" | "login" }) {
             <input className={field} type="password" placeholder={signup ? "Password (8+ characters)" : "Password"} value={password}
               onChange={(e) => setPassword(e.target.value)} autoComplete={signup ? "new-password" : "current-password"} minLength={signup ? 8 : undefined} required />
             {error && <p className="rounded-xl bg-signal-soft px-4 py-3 text-sm text-ink" role="alert">{error}</p>}
+            {!signup && <p className="text-right text-sm"><Link href="/forgot" className="text-muted underline underline-offset-4 hover:text-ink">Forgot password?</Link></p>}
             <button disabled={busy} className="w-full rounded-xl bg-ink px-4 py-3 font-semibold text-white transition hover:bg-ink/85 disabled:opacity-50">
               {busy ? "One moment…" : signup ? "Create account" : "Log in"}
             </button>

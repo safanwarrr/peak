@@ -23,6 +23,7 @@ export type UserDoc = {
   settings: { sensitivity: number; topics: Topic[]; outlets: Outlet[] };
   telegram?: { chat: number; name?: string; linked_at: Date };
   link?: { code: string; expires: Date };
+  reset?: { hash: string; expires: Date };
 };
 
 export const DEFAULT_SETTINGS: UserDoc["settings"] = { sensitivity: 0.01, topics: [], outlets: [] };
@@ -36,6 +37,8 @@ export async function users() {
       db.collection("users").createIndex({ email: 1 }, { unique: true }),
       db.collection("users").createIndex({ "link.code": 1 }, { sparse: true }),
       db.collection("sessions").createIndex({ expires: 1 }, { expireAfterSeconds: 0 }),
+      db.collection("login_fails").createIndex({ expires: 1 }, { expireAfterSeconds: 0 }),
+      db.collection("users").createIndex({ "reset.hash": 1 }, { sparse: true }),
     ]).catch(() => { indexed = false; });
   }
   return { users: db.collection<UserDoc>("users"), sessions: db.collection("sessions") };
@@ -55,7 +58,7 @@ export async function checkPassword(pw: string, stored?: string) {
   return timingSafeEqual(got, want);
 }
 
-const tokenHash = (t: string) => createHash("sha256").update(t).digest("hex");
+export const tokenHash = (t: string) => createHash("sha256").update(t).digest("hex");
 
 export async function startSession(userId: ObjectId) {
   const token = randomBytes(32).toString("base64url");
@@ -82,8 +85,49 @@ export async function currentUser(): Promise<UserDoc | null> {
   return s ? u.findOne({ _id: s.user_id }) : null;
 }
 
+// emails: look-alike characters made plain (NFKC: a full-width ＠ becomes @), spaces trimmed, lower case
+export const normEmail = (e: unknown) => (typeof e === "string" ? e.normalize("NFKC").trim().toLowerCase() : "");
 export const validEmail = (e: unknown): e is string =>
-  typeof e === "string" && e.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+  typeof e === "string" && e.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normEmail(e));
+
+export function passwordProblem(pw: unknown) {
+  if (typeof pw !== "string" || pw.length < 8) return "Use a password of at least 8 characters.";
+  if (pw.length > 200) return "Use a password of at most 200 characters.";
+  return null;
+}
+
+// end every login of a user (after a password reset or account deletion)
+export async function endAllSessions(userId: ObjectId) {
+  await (await users()).sessions.deleteMany({ user_id: userId });
+}
+
+/* Password guesses: exponential backoff per (email, internet address). Each wrong guess doubles the wait
+   (1 s, 2 s, 4 s ... up to 15 min); a right one clears it. Not a hard lock-out, so nobody can lock a real
+   journalist out on purpose from another device. Records expire by themselves after an hour of quiet. */
+const failKey = (email: string, ip: string) => tokenHash(`${email}|${ip}`);
+export const clientIp = (req: Request) => req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
+
+export async function loginWait(email: string, ip: string) {
+  const db = await getDb(false);
+  const f = await db.collection("login_fails").findOne({ _id: failKey(email, ip) as unknown as ObjectId });
+  const ms = f ? new Date(f.until).getTime() - Date.now() : 0;
+  return ms > 0 ? Math.ceil(ms / 1000) : 0;
+}
+
+export async function loginFailed(email: string, ip: string) {
+  const db = await getDb(false);
+  const now = Date.now();
+  const f = await db.collection("login_fails").findOneAndUpdate(
+    { _id: failKey(email, ip) as unknown as ObjectId }, { $inc: { n: 1 } }, { upsert: true, returnDocument: "after" });
+  const n = (f?.n as number) ?? 1;
+  const wait = Math.min(2 ** (n - 1), 900) * 1000;
+  await db.collection("login_fails").updateOne({ _id: failKey(email, ip) as unknown as ObjectId },
+    { $set: { until: new Date(now + wait), expires: new Date(now + 3600e3) } });
+}
+
+export async function loginSucceeded(email: string, ip: string) {
+  await (await getDb(false)).collection("login_fails").deleteOne({ _id: failKey(email, ip) as unknown as ObjectId });
+}
 
 export const googleEnabled = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 

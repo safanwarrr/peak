@@ -1,4 +1,6 @@
-import { currentUser, googleEnabled, publicUser, users, DEFAULT_SETTINGS, type Outlet } from "@/lib/auth";
+import { COOKIE, currentUser, endAllSessions, googleEnabled, publicUser, users, DEFAULT_SETTINGS, type Outlet } from "@/lib/auth";
+import { cookies } from "next/headers";
+import { getDb } from "@/lib/db";
 
 // The logged-in journalist's account and alert settings
 export async function GET() {
@@ -43,4 +45,22 @@ export async function PATCH(req: Request) {
   s.topics = s.topics.map((t) => old.get(t.text) ?? t);
   await col.updateOne({ _id: u._id }, { $set: { settings: s } });
   return Response.json({ user: publicUser({ ...u, settings: s }) });
+}
+
+// "Delete my account": wipes the account, its logins, its Telegram link and its saved taps
+export async function DELETE(req: Request) {
+  const u = await currentUser();
+  if (!u) return Response.json({ error: "Log in first." }, { status: 401 });
+  const { confirm } = await req.json().catch(() => ({}));
+  if (confirm !== "delete") return Response.json({ error: "Confirm first." }, { status: 400 });
+  const db = await getDb(false);
+  if (u.telegram) {
+    await db.collection("telegram_subscribers").deleteOne({ _id: u.telegram.chat as never });
+    await db.collection("feedback").deleteMany({ chat: u.telegram.chat });
+  }
+  await db.collection("telegram_subscribers").deleteMany({ user_id: u._id });
+  await endAllSessions(u._id);
+  await (await users()).users.deleteOne({ _id: u._id });
+  (await cookies()).delete(COOKIE);
+  return Response.json({ ok: true });
 }

@@ -39,6 +39,12 @@ export default function Account() {
     router.replace("/");
   };
 
+  const remove = async () => {
+    if (!window.confirm("Delete your Peak account? Your settings, your Telegram link and your taps are wiped, and this can't be undone.")) return;
+    const r = await fetch("/api/me", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirm: "delete" }) });
+    if (r.ok) router.replace("/");
+  };
+
   if (!user) return <main className="min-h-dvh" />;
   return (
     <main className="mx-auto w-full max-w-3xl px-5 pb-20 md:px-8">
@@ -52,7 +58,7 @@ export default function Account() {
 
       <div className="rise-in mt-6">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-signal">Your alerts</p>
-        <h1 className="mt-2 text-4xl font-black tracking-[-0.045em] md:text-5xl">
+        <h1 className="mt-2 text-4xl font-black tracking-[-0.045em] [overflow-wrap:anywhere] md:text-5xl">
           {user.name ? `Hi ${user.name.split(" ")[0]}.` : "Your Peak."}
         </h1>
         <p className="mt-2 text-muted">Choose what Peak sends you. Changes apply to the next alert.</p>
@@ -64,7 +70,10 @@ export default function Account() {
         <Topics topics={user.settings.topics} change={change} />
         <Outlets outlets={user.settings.outlets} change={change} />
       </div>
-      <p className="mt-10 text-center text-xs text-faint">Signed in as {user.email}</p>
+      <p className="mt-10 text-center text-xs text-faint [overflow-wrap:anywhere]">Signed in as {user.email}</p>
+      <p className="mt-3 text-center text-xs">
+        <button onClick={remove} className="text-faint underline underline-offset-4 hover:text-signal">Delete my account</button>
+      </p>
     </main>
   );
 }
@@ -184,7 +193,7 @@ function Chips({ items, remove }: { items: string[]; remove: (i: number) => void
   return (
     <div className="flex flex-wrap gap-2">
       {items.map((t, i) => (
-        <span key={t + i} className="inline-flex items-center gap-2 rounded-full border border-line bg-paper py-1.5 pl-3.5 pr-2 text-sm">
+        <span key={t + i} className="inline-flex max-w-full items-center gap-2 rounded-full border border-line bg-paper py-1.5 pl-3.5 pr-2 text-sm [overflow-wrap:anywhere]">
           {t}
           <button onClick={() => remove(i)} aria-label={`Remove ${t}`} className="flex h-5 w-5 items-center justify-center rounded-full text-muted hover:bg-line hover:text-ink">✕</button>
         </span>

@@ -348,6 +348,8 @@ class Bot:
                 if not self.send_lease.hold():
                     time.sleep(10)
                     continue
+                if not self.replay:
+                    self.send_outbox()
                 while True:
                     # claim and mark "alerted" in one step: even two copies of Peak can't both send a story
                     t = self.db.trends.find_one_and_update(q, {"$set": {"alerted_at": datetime.now(timezone.utc)}},
@@ -358,6 +360,15 @@ class Bot:
             except Exception as e:
                 print(f"[alerts] {e!r}")
             time.sleep(5)
+
+    def send_outbox(self):
+        """Messages the website asked the bot to send (password-reset links), each sent once."""
+        while True:
+            m = self.main.outbox.find_one_and_delete({}, sort=[("created", 1)])
+            if not m:
+                return
+            ok = self.say(m["chat"], escape(m["text"]))
+            print(f"[alerts] sent a website message (password reset){'' if ok else ': Telegram refused it'}")
 
     def send(self, t):
         cov = newsrooms.coverage(self.db, t)
