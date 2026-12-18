@@ -58,6 +58,7 @@ export function LiveBadge({ status }: { status: Status | null | undefined }) {
       <span className={`h-2 w-2 rounded-full ${on ? "bg-signal pulse" : mode === "Warming up" ? "bg-amber-400" : "bg-faint"}`} />
       {mode}
       {status && on && <span className="num text-muted">· {Math.round(status.postsPerSec)} posts/s</span>}
+      {status?.alertsPaused && <span className="text-signal">· Alerts paused</span>}
     </span>
   );
 }

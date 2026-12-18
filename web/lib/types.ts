@@ -32,6 +32,6 @@ export type TrendDetail = TrendSummary & {
 
 export type Status = {
   mode: "Live" | "Replay" | "Warming up" | "Offline";
-  now: string; postsPerSec: number; startedAt: string;
+  now: string; postsPerSec: number; startedAt: string; alertsPaused: boolean;
   rising: { term: string; count: number; times: number }[];
 };

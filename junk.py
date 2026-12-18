@@ -86,7 +86,8 @@ class Judge:
             self.gmm, self.how = g, f"mixture model ({len(rows)} stories)"
         if self.db is not None:
             from db import get_db   # journalists' verdicts always live in the main database
-            fb = list(get_db().feedback.find({"kind": {"$in": ["not_story", "useful"]}, "features": {"$exists": True}}))
+            fb = list(get_db().feedback.find({"kind": {"$in": ["not_story", "useful"]}, "features": {"$ne": None},
+                                              "learn": {"$ne": False}}))   # anonymous website votes don't teach it
             n_junk = sum(f["kind"] == "not_story" for f in fb)
             if len(fb) >= MIN_FEEDBACK and min(n_junk, len(fb) - n_junk) >= 5:
                 from sklearn.linear_model import LogisticRegression

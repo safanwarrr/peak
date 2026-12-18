@@ -11,8 +11,10 @@ export async function getStatus(replay: boolean): Promise<Status | null> {
   if (!s) return null;
   const stale = Date.now() - new Date(s.updated_at).getTime() > 150_000;
   const mode = stale ? "Offline" : s.warming_up ? "Warming up" : s.replay ? "Replay" : "Live";
+  // the bot writes {ok: false} after Telegram refuses 3 calls in a row, and {ok: true} once one works again
+  const alerts = await (await getDb(false)).collection("status").findOne({ _id: "alerts" as unknown as ObjectId });
   return {
-    mode, now: iso(s.minute)!, postsPerSec: s.posts_per_sec ?? 0, startedAt: iso(s.started_at)!,
+    mode, alertsPaused: !stale && alerts?.ok === false, now: iso(s.minute)!, postsPerSec: s.posts_per_sec ?? 0, startedAt: iso(s.started_at)!,
     rising: (s.rising ?? []).slice(0, 8).map((r: Document) => ({
       term: r.term, count: r.count, times: Math.round((r.count / Math.max(r.baseline, 1)) * 10) / 10,
     })),
@@ -119,8 +121,9 @@ async function enrich(uris: string[]): Promise<Map<string, Document>> {
 }
 
 export async function getTrend(replay: boolean, id: string): Promise<{ status: Status | null; trend: TrendDetail | null }> {
-  if (!ObjectId.isValid(id)) return { status: null, trend: null };
+  // a broken link still shows Peak's real status (it used to say "Offline" while Peak was live)
   const status = await getStatus(replay);
+  if (!ObjectId.isValid(id)) return { status, trend: null };
   const db = await getDb(replay);
   // any explained story can be opened (an alert at the "more" level links here too), not just the listed ones
   const t = await db.collection("trends").findOne({ _id: new ObjectId(id), hidden: { $ne: true }, title: { $nin: [null, ""] } });
