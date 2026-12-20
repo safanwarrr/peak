@@ -242,3 +242,14 @@ All tested on recordings (14, 15 and 18 Dec), with the method's settings chosen 
 End-to-end check: 4 hours of 18 Dec replayed through the whole worker (phone alerts off): junk, adult and slow-rise paths all ran; no errors.
 
 **Needs you:** restart live Peak (Ctrl+C, then `./run.sh`) so the Python changes take effect.
+
+## 8. Overnight live check (Fri 23:42 to Sat 04:10, then Peak stopped: laptop or terminal, not a crash)
+
+34 flags, all real US sport chat (BYU vs Indiana, NHL, the MLS Cup final, NBA). No bots overnight.
+- Kept 32 of 34. **Bug found and fixed:** "pick" and "block" were binned as "posts on a schedule": the rule only asked
+  whether the word had 3+ posts at this minute in earlier hours, which any common word has. Now it asks whether
+  the word *spiked* at that minute compared with the 20 minutes around it (Poisson test, p < 0.01). Recomputed for all
+  163 labelled flags: no real story trips it now, it catches 25 junk flags (was 23); leave-one-out still 46/46 real
+  kept, 90/117 junk hidden (101/117 with journalists' votes teaching bot accounts).
+- Still open: 2 vague stories were shown ("Andersons Across Media", "Nick Mentions Surge": lots of different people
+  who share a first name, with no single story).

@@ -60,15 +60,28 @@ def voices_share(dids):
     return 1 - len(set(dids)) / max(1, len(dids))
 
 
-def clock_hours(db, term, minute, hours=6):
-    """Earlier hours (up to 6, what the database keeps) where the word had >= 3 posts at about this time."""
+def clock_from_counts(count_at, minute_no, hours=6):
+    """Earlier hours (up to 6) in which the word SPIKED at about this minute past the hour: its count at this minute
+    (+-1) was at least 3 and far above the 20 minutes around it (Poisson test, p < 0.01). count_at(minute number)
+    gives the word's posts that minute. (Just having 3+ posts isn't enough: common words have that every minute.)"""
+    from scipy.stats import poisson
     hits = 0
     for h in range(1, hours + 1):
-        at = minute - timedelta(hours=h)
-        if db.term_counts.find_one({"term": term, "minute": {"$gte": at - timedelta(minutes=1),
-                                                             "$lte": at + timedelta(minutes=1)}, "count": {"$gte": 3}}):
+        at = minute_no - 60 * h
+        peak = max(count_at(at + k) for k in (-1, 0, 1))
+        around = [count_at(at + k) for k in range(-10, 11) if abs(k) > 1]
+        base = max(sum(around) / len(around), 0.5)
+        if peak >= 3 and poisson.sf(peak - 1, base) < 0.01:
             hits += 1
     return hits
+
+
+def clock_hours(db, term, minute, hours=6):
+    """clock_from_counts() for a live flag, from the minute counts in the database."""
+    since, until = minute - timedelta(hours=hours, minutes=11), minute - timedelta(minutes=49)
+    c = {int(d["minute"].timestamp() // 60): d["count"]
+         for d in db.term_counts.find({"term": term, "minute": {"$gte": since, "$lte": until}}, {"minute": 1, "count": 1})}
+    return clock_from_counts(lambda k: c.get(k, 0), int(minute.timestamp() // 60), hours)
 
 
 def shared_share(posts):
