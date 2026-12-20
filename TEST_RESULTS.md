@@ -251,5 +251,10 @@ End-to-end check: 4 hours of 18 Dec replayed through the whole worker (phone ale
   the word *spiked* at that minute compared with the 20 minutes around it (Poisson test, p < 0.01). Recomputed for all
   163 labelled flags: no real story trips it now, it catches 25 junk flags (was 23); leave-one-out still 46/46 real
   kept, 90/117 junk hidden (101/117 with journalists' votes teaching bot accounts).
-- Still open: 2 vague stories were shown ("Andersons Across Media", "Nick Mentions Surge": lots of different people
-  who share a first name, with no single story).
+- Vague stories ("Andersons Across Media", "Nick Mentions Surge", "Roy References Galore", "...various players named
+  Cole"): **not vague at all** (Josh Anderson's hit, Nick Marsh out of bounds, Roy Wood on TOTP, Cole Caufield's goal).
+  Cause: the post picker sent the AI the most *varied* posts, which pulled in other people with the same name.
+  **Fixed:** kernel density + Maximal Marginal Relevance picks the heart of the burst. On the real stored posts of all
+  30 live stories (real Groq calls): old picker 4 vague, new picker 0 vague, all 4 named correctly, other 26 still
+  right (some more specific, e.g. "Gauld substituted off at halftime"); checked the one new claim (Taiwan: "Trump
+  says Taiwan is China") is in the posts. Nothing needed hiding.

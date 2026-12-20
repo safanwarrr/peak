@@ -170,25 +170,31 @@ def wait_until_searchable(db, emb, tid, vector, timeout=20):
     return False
 
 
-def varied_sample(db, emb, trend_id, k):
-    """Pick k posts that cover the trend without near-duplicates: the 60 posts closest to the
-    trend's centre, then greedily take the post least similar to those already picked.
-    Done in Python on the stored vectors (a plain read sees new posts at once, while
-    $vectorSearch only sees them ~10 s later, which would hold up the card)."""
-    cands = [d for d in db.trend_posts.find({"trend_id": trend_id, emb.field: {"$exists": True}})
+def varied_sample(db, emb, trend_id, k, nn=10, lam=0.7):
+    """Pick the k posts the AI sees: the heart of the burst, without near-duplicates.
+    Kernel density (mean cosine similarity to each post's 10 nearest neighbours: the burst is a tight cluster, the
+    word's everyday chatter is scattered), then Maximal Marginal Relevance (Carbonell & Goldstein 1998) with density
+    as relevance, lambda 0.7. The old picker took the most VARIED posts, which pulled in other people with the same
+    name: on the real post pools of all 30 live stories it gave 4 vague titles ("various Nicks", "Andersons Across
+    Media"); this one names the right story for all 4 (Nick Marsh, Josh Anderson, Roy Wood, Cole Caufield) and the
+    other 26 stay right (experiments/sample_test_live.py). Done in Python on the stored vectors (a plain read sees new
+    posts at once, while $vectorSearch only sees them ~10 s later, which would hold up the card)."""
+    cands = [d for d in db.trend_posts.find({"trend_id": trend_id, emb.field: {"$exists": True}}).sort("time_us", -1).limit(400)
              if not is_nsfw(d)]
     if not cands:
         return []
     V = np.array([c[emb.field] for c in cands], dtype=float)
     V /= np.linalg.norm(V, axis=1, keepdims=True)
-    centre = V.mean(axis=0)
-    order = np.argsort(-(V @ centre))[:60]
-    cands, V = [cands[i] for i in order], V[order]
-    picked = [0]  # start with the post closest to the centre
+    if len(cands) <= 2:
+        return cands
+    S = V @ V.T
+    np.fill_diagonal(S, -1.0)
+    dens = np.sort(S, axis=1)[:, -min(nn, len(cands) - 1):].mean(axis=1)
+    picked = [int(dens.argmax())]   # start at the densest post: the heart of the burst
     while len(picked) < min(k, len(cands)):
-        sim_to_picked = (V @ V[picked].T).max(axis=1)
-        sim_to_picked[picked] = np.inf
-        picked.append(int(sim_to_picked.argmin()))
+        score = lam * dens - (1 - lam) * S[:, picked].max(axis=1)
+        score[picked] = -np.inf
+        picked.append(int(score.argmax()))
     return [cands[i] for i in picked]
 
 
