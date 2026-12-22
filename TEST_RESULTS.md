@@ -268,3 +268,12 @@ End-to-end check: 4 hours of 18 Dec replayed through the whole worker (phone ale
   index, the story still goes up (merging by shared posts only). Tested with Voyage dead and no index slot free
   (experiments/failure_voyage_test.py): Alex Pretti story shown and merged correctly.
 - The 02:11 stop on 22 Dec: no crash logged; the laptop was restarted before 17:50 that day.
+
+## 10. Full run-through by hand, Tue 22 Dec, 18:00 to 18:27
+
+All passed: website on phone and laptop, bot /help, login and Telegram connect, alert level and topics saved and removed,
+real Telegram alert received, briefing opened from it, "Useful" tap saved, laptop wifi switched off ~20 s (Peak
+reconnected by itself, every minute counted). Story used: last night's Chelsea v Villa red card (recording, labelled
+REPLAY), which the 20-22 Dec bug had hidden live. Fixed on the way: the Telegram connect box hid the QR code in narrow
+computer windows. Note: --speed 0 replays send no phone alert (the recording's clock passes the 30-minute freshness limit); use --speed 12.
+Not yet seen since the restart: a brand-new live story (none had spiked by 18:26).
