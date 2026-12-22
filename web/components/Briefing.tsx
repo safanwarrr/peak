@@ -23,7 +23,7 @@ function briefingText(t: TrendDetail, now: string) {
     `${t.title.toUpperCase()}`,
     t.oneLine,
     "",
-    `Spotted by Peak at ${hm(t.since)} (London). Now ${t.perMin} posts/min, ${times(t.perMin, t.normal)} its normal level; ${t.total} posts so far.`,
+    `Spotted by Peak at ${hm(t.since)} (London). Now ${t.perMin} posts/min, ${times(t.perMin, t.normal)} its normal level${t.total !== null ? `; ${t.total} posts so far` : ""}.`,
     `${ADVICE[t.state].head}${t.change !== null ? ` (${t.change >= 0 ? "+" : ""}${t.change}% in the last 5 min)` : ""}.${t.peakedAt ? ` Busiest at ${hm(t.peakedAt)}.` : ""}`,
     t.coverage ? (t.coverage.length
       ? `Already posted by: ${t.coverage.map((c) => `${c.outlet} (${hm(c.time)})`).join(", ")}.`
@@ -112,7 +112,7 @@ export default function Briefing() {
               {[
                 ["Right now", `${t.perMin}/min`],
                 ["Vs normal", times(t.perMin, t.normal)],
-                ["Posts so far", compact(t.total)],
+                ["Posts so far", t.total === null ? "–" : compact(t.total)],
                 ["Last 5 min", t.change === null ? "–" : `${t.change >= 0 ? "+" : ""}${t.change}%`],
               ].map(([k, v]) => (
                 <div key={k} className="rounded-2xl border border-line bg-card px-4 py-3">
@@ -130,8 +130,7 @@ export default function Briefing() {
 
             {t.campaign && (
               <div className="mt-4 rounded-2xl border-2 border-amber-400/60 bg-amber-50 px-5 py-4 text-[15px]">
-                <b>Possible bots or a coordinated campaign.</b> Many of these posts look alike. Check sources before using it.
-                {" "}Check the sources before reporting it as a real trend.
+                <b>Possible bots or a coordinated campaign.</b> Many of these posts look alike. Check the sources before reporting it as a real trend.
               </div>
             )}
 

@@ -34,10 +34,12 @@ async function series(replay: boolean, terms: string[], now: Date, minutes: numb
   return x.map((n, i) => ({ t: new Date(since.getTime() + i * MIN).toISOString(), n }));
 }
 
-function summarise(t: Document, pts: Point[]): TrendSummary {
+// pts: every minute since before the story was spotted (Peak keeps 6 hours of counts); chart: how many minutes to draw
+function summarise(t: Document, pts: Point[], chart: number): TrendSummary {
   const resolved = t.status === "resolved";
   const created = new Date(t.created_at).getTime();
   const last3 = pts.slice(-3).map((p) => p.n);
+  const covered = pts.length > 0 && new Date(pts[0].t).getTime() <= created;   // do the counts reach back to the start?
   // busiest minute so far (3-minute average)
   const sm = pts.map((_, i) => pts.slice(Math.max(0, i - 1), i + 2).reduce((a, p) => a + p.n, 0) / 3);
   let best = -1;
@@ -66,11 +68,15 @@ function summarise(t: Document, pts: Point[]): TrendSummary {
     id: String(t._id), title: t.title, oneLine: (t.one_line ?? "").replaceAll("—", ", "),
     category: t.category ?? "other",
     state, change,
-    since: iso(t.created_at)!, peakedAt: (state === "Slowing" || state === "Over") && best >= 0 ? pts[best].t : null,
+    since: iso(t.created_at)!,
+    // once a story is over, use the peak Peak stored; counts older than 6 hours are gone, so never guess from what's left
+    peakedAt: state !== "Slowing" && state !== "Over" ? null
+      : t.score?.actual_peak ? iso(t.score.actual_peak)
+      : covered && best >= 0 ? pts[best].t : null,
     words: t.terms ?? [], perMin: last3.length ? Math.round(last3.reduce((a, b) => a + b, 0) / last3.length) : 0,
     normal: Math.round(normal * 10) / 10,
-    total: pts.filter((p) => new Date(p.t).getTime() >= created).reduce((a, p) => a + p.n, 0),
-    series: pts,
+    total: covered ? pts.filter((p) => new Date(p.t).getTime() >= created).reduce((a, p) => a + p.n, 0) : null,
+    series: pts.slice(-chart),
     coverage: Array.isArray(t.coverage)
       ? t.coverage.map((c: { outlet: string; time: Date; text: string; url: string }) =>
           ({ outlet: c.outlet, time: iso(c.time)!, text: c.text, url: c.url }))
@@ -81,6 +87,10 @@ function summarise(t: Document, pts: Point[]): TrendSummary {
 // the website shows only the "sure" stories (1% level); stories from before levels existed have none
 const visible = { hidden: { $ne: true }, title: { $nin: [null, ""] },
   $or: [{ level: { $lte: 0.01 } }, { level: { $exists: false } }] };
+
+// minutes from `before` minutes ahead of the story being spotted until now; at most 355 (counts are kept for 6 hours)
+const sinceSpotted = (created: Date, now: Date, before: number) =>
+  Math.min(355, Math.max(60, Math.ceil((now.getTime() - new Date(created).getTime()) / MIN) + before));
 
 export async function getTrends(replay: boolean) {
   const status = await getStatus(replay);
@@ -96,7 +106,8 @@ export async function getTrends(replay: boolean) {
   const winMin = (t: { created_at: Date }) =>
     Math.min(90, Math.max(40, Math.ceil((now.getTime() - new Date(t.created_at).getTime()) / MIN) + 30));
   const trends = await Promise.all(docs.map(async (t) =>
-    summarise(t, await series(replay, t.terms ?? [], now, winMin(t as unknown as { created_at: Date })))));
+    summarise(t, await series(replay, t.terms ?? [], now, sinceSpotted(t.created_at, now, 30)),
+      winMin(t as unknown as { created_at: Date }))));
   const order = { Growing: 0, Steady: 1, Slowing: 2, Over: 3 } as Record<string, number>;
   trends.sort((a, b) => order[a.state] - order[b.state] || b.since.localeCompare(a.since));
   return { status, trends };
@@ -129,9 +140,8 @@ export async function getTrend(replay: boolean, id: string): Promise<{ status: S
   const t = await db.collection("trends").findOne({ _id: new ObjectId(id), hidden: { $ne: true }, title: { $nin: [null, ""] } });
   if (!t || !status) return { status, trend: null };
   const now = new Date(status.now);
-  const start = new Date(t.created_at).getTime() - 45 * MIN;
-  const minutes = Math.min(240, Math.max(60, Math.ceil((now.getTime() - start) / MIN) + 1));
-  const summary = summarise(t, await series(replay, t.terms ?? [], now, minutes));
+  const minutes = sinceSpotted(t.created_at, now, 46);
+  const summary = summarise(t, await series(replay, t.terms ?? [], now, minutes), Math.min(240, minutes));
 
   const raw = await db.collection("trend_posts").find({ trend_id: t._id },
     { projection: { text: 1, uri: 1, did: 1, time_us: 1 } }).sort({ time_us: -1 }).limit(80).toArray();

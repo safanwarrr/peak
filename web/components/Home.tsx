@@ -39,7 +39,7 @@ function Card({ t, now, replay, big = false, i }: { t: TrendSummary; now: string
       <div className="mt-4 flex flex-wrap items-end justify-between gap-3 border-t border-line pt-4 text-sm">
         <span><Momentum t={t} /></span>
         {t.series.some((p) => p.n > 0) && <span className="num text-muted">
-          <b className="text-ink">{t.perMin}</b>/min · {times(t.perMin, t.normal)} normal · {compact(t.total)} posts
+          <b className="text-ink">{t.perMin}</b>/min · {times(t.perMin, t.normal)} normal{t.total !== null && <> · {compact(t.total)} posts</>}
         </span>}
       </div>
       <span className="mt-3 text-sm font-semibold opacity-0 transition group-hover:opacity-100">Open briefing →</span>

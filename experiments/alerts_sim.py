@@ -51,6 +51,12 @@ bot.on_message({"chat": {"id": -103}, "text": ""}); check("M-empty", True, "empt
 
 # ---- sending, using the replayed Archers story ----
 t = rep.trends.find_one({"title": "The Archers buzz"})
+if t is None:   # a later replay wiped it: borrow the newest real Archers story (and its posts) from the live database
+    t = main.trends.find_one({"terms": "#thearchers", "title": {"$ne": None}}, sort=[("created_at", -1)])
+    src, new = t["_id"], ObjectId()     # its own id: Peak looks a tapped story up in the live database first
+    rep.trends.insert_one({**t, "_id": new, "title": "The Archers buzz", "level": 0.01})
+    rep.trend_posts.insert_many([{k: v for k, v in p.items() if k != "_id"} | {"trend_id": new} for p in main.trend_posts.find({"trend_id": src})])
+    t = rep.trends.find_one({"_id": new})
 U.update_one({"email": "t1@example.test"}, {"$set": {"settings.sensitivity": 0.01, "settings.topics": [{"text": "UK politics"}], "topic_cut": None}})
 U.update_one({"email": "t3@example.test"}, {"$set": {"settings.sensitivity": 0.01, "settings.topics": [{"text": "radio dramas and soaps"}, {"text": "UK politics"}], "settings.outlets": [{"name": "BBC Newsnight", "handle": "x", "did": "d"}]}})
 start(-199)   # blocked the bot

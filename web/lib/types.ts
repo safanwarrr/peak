@@ -12,7 +12,7 @@ export type TrendSummary = {
   words: string[];
   perMin: number;           // posts per minute right now (last 3 min average)
   normal: number;           // usual posts per minute before it took off
-  total: number;            // posts since it was flagged
+  total: number | null;     // posts since it was flagged (null once those counts have expired)
   series: Point[];          // posts per minute, last 90 minutes
   coverage: Coverage[] | null; // news outlets that have posted it (null: not checked yet)
 };
