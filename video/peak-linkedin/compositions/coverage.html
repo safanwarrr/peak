@@ -1,0 +1,30 @@
+<template>
+<style>@font-face{font-family:Geist;font-weight:100 900;src:url('assets/fonts/geist.woff2') format('woff2')}
+@font-face{font-family:'Geist Mono';font-weight:100 900;src:url('assets/fonts/geist-mono.woff2') format('woff2')}
+#root{position:absolute;inset:0;overflow:hidden;font-family:Geist,sans-serif;color:#121210}
+#root *{margin:0;padding:0;box-sizing:border-box}
+.abs{position:absolute;left:80px;width:920px}
+.h{font-weight:800;letter-spacing:-.045em;line-height:1.02;font-size:96px}
+.sub{font-size:42px;line-height:1.35;color:#6f6c64;letter-spacing:-.01em}
+.sig{color:#ff4a1c}.mono{font-family:'Geist Mono',monospace}
+
+#coverage-h{top:230px}
+#coverage-win{position:absolute;left:60px;top:520px;width:960px;height:474px;border-radius:44px;overflow:hidden;border:2px solid #e3ddd0;background:#f4f1ea;box-shadow:0 30px 80px rgb(18 18 16/.12)}
+#coverage-img{position:absolute;left:0;top:0;width:956px}</style>
+<div id="root" data-composition-id="coverage" data-width="1080" data-height="1350" data-duration="5">
+
+<h1 id="coverage-h" class="abs h">See which outlets<br>have it already.</h1>
+<div id="coverage-win"><img id="coverage-img" src="assets/coverage.png" alt="Who's covered it yet"></div>
+</div>
+<script>
+(() => {
+const tl = gsap.timeline({ paused: true });
+
+tl.fromTo("#coverage-win",{y:260,opacity:0},{y:0,opacity:1,duration:.55,ease:"expo.out"},0);
+tl.fromTo("#coverage-h",{opacity:0,filter:"blur(8px)"},{opacity:1,filter:"blur(0px)",duration:.2},.15);
+tl.to("#root > *",{opacity:0,duration:.25},4.7);
+window.__timelines = window.__timelines || {};
+window.__timelines["coverage"] = tl;
+})();
+</script>
+</template>

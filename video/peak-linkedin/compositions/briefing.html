@@ -1,0 +1,31 @@
+<template>
+<style>@font-face{font-family:Geist;font-weight:100 900;src:url('assets/fonts/geist.woff2') format('woff2')}
+@font-face{font-family:'Geist Mono';font-weight:100 900;src:url('assets/fonts/geist-mono.woff2') format('woff2')}
+#root{position:absolute;inset:0;overflow:hidden;font-family:Geist,sans-serif;color:#121210}
+#root *{margin:0;padding:0;box-sizing:border-box}
+.abs{position:absolute;left:80px;width:920px}
+.h{font-weight:800;letter-spacing:-.045em;line-height:1.02;font-size:96px}
+.sub{font-size:42px;line-height:1.35;color:#6f6c64;letter-spacing:-.01em}
+.sig{color:#ff4a1c}.mono{font-family:'Geist Mono',monospace}
+
+#briefing-h{top:142px;font-size:84px}
+#briefing-win{position:absolute;left:60px;top:366px;width:960px;height:924px;border-radius:44px;overflow:hidden;border:2px solid #e3ddd0;background:#f4f1ea;box-shadow:0 30px 80px rgb(18 18 16/.12)}
+#briefing-img{position:absolute;left:0;top:14px;width:956px}</style>
+<div id="root" data-composition-id="briefing" data-width="1080" data-height="1350" data-duration="7">
+
+<h1 id="briefing-h" class="abs h">Tap it for<br>the full picture.</h1>
+<div id="briefing-win" data-layout-allow-overflow><img id="briefing-img" src="assets/briefing.png" alt="Peak briefing page"></div>
+</div>
+<script>
+(() => {
+const tl = gsap.timeline({ paused: true });
+
+tl.fromTo("#briefing-win",{scale:.86,opacity:0},{scale:1,opacity:1,duration:.5,ease:"expo.out"},0);
+tl.fromTo("#briefing-h",{opacity:0,filter:"blur(8px)"},{opacity:1,filter:"blur(0px)",duration:.2},.15);
+tl.to("#briefing-img",{y:-500,duration:1.1,ease:"power2.inOut"},2.7);
+tl.to("#root > *",{opacity:0,filter:"blur(10px)",duration:.25},6.7);
+window.__timelines = window.__timelines || {};
+window.__timelines["briefing"] = tl;
+})();
+</script>
+</template>

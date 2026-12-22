@@ -1,0 +1,48 @@
+<template>
+<style>@font-face{font-family:Geist;font-weight:100 900;src:url('assets/fonts/geist.woff2') format('woff2')}
+@font-face{font-family:'Geist Mono';font-weight:100 900;src:url('assets/fonts/geist-mono.woff2') format('woff2')}
+#root{position:absolute;inset:0;overflow:hidden;font-family:Geist,sans-serif;color:#121210}
+#root *{margin:0;padding:0;box-sizing:border-box}
+.abs{position:absolute;left:80px;width:920px}
+.h{font-weight:800;letter-spacing:-.045em;line-height:1.02;font-size:96px}
+.sub{font-size:42px;line-height:1.35;color:#6f6c64;letter-spacing:-.01em}
+.sig{color:#ff4a1c}.mono{font-family:'Geist Mono',monospace}
+
+#alert-h{top:150px}
+#alert-phone{position:absolute;left:80px;top:420px;width:920px;height:1100px;border-radius:80px;background:#121210;padding:22px}
+#alert-screen{width:100%;height:100%;border-radius:60px;background:#dfe6ea;padding:40px 34px;overflow:hidden}
+#alert-bar{font-size:32px;font-weight:700;padding:0 6px 26px;display:flex;justify-content:space-between}
+#alert-bar span{font-weight:400;color:#5b6a73}
+#alert-msg{background:#fff;border-radius:30px;padding:32px 34px;font-size:35px;line-height:1.36;letter-spacing:-.012em}
+#alert-msg p+p{margin-top:20px}
+.btn{background:#fff;border-radius:20px;text-align:center;font-size:32px;font-weight:600;padding:22px 0;color:#2f6fed}
+#alert-open{margin-top:14px}#alert-row{display:flex;gap:14px;margin-top:14px}#alert-row .btn{flex:1}</style>
+<div id="root" data-composition-id="alert" data-width="1080" data-height="1350" data-duration="6.5">
+
+<h1 id="alert-h" class="abs h">Your phone<br><span class="sig">buzzes.</span></h1>
+<div id="alert-phone" data-layout-allow-overflow><div id="alert-screen">
+<p id="alert-bar">Peak<span>Telegram bot</span></p>
+<div id="alert-msg">
+<p>▶️ <b>REPLAY</b> (a recorded day, not live news)</p>
+<p>🔴 <b>RISING NOW</b> · SPORTS</p>
+<p><b>Red Card Controversy</b><br>Fans debate whether recent Aston Villa tackles deserve straight red cards or just yellows</p>
+<p>Spotted by Peak at 21:24. None of the 18 news outlets Peak watches (Reuters, AP, the Guardian…) has posted it yet.</p></div>
+<div id="alert-open" class="btn">Open briefing →</div>
+<div id="alert-row"><div class="btn">👍 Useful</div><div class="btn">🚫 Not a story</div></div>
+</div></div>
+</div>
+<script>
+(() => {
+const tl = gsap.timeline({ paused: true });
+
+tl.fromTo("#alert-phone",{y:950},{y:0,duration:.7,ease:"expo.out"},0);
+tl.fromTo("#alert-h",{opacity:0,filter:"blur(8px)"},{opacity:1,filter:"blur(0px)",duration:.2},.25);
+tl.fromTo("#alert-msg,#alert-open,#alert-row",{opacity:0,scale:.92,transformOrigin:"0% 0%"},{opacity:1,scale:1,duration:.35,ease:"power4.out",stagger:.05},.9);
+tl.to("#alert-phone",{keyframes:{x:[0,-9,9,-7,7,-4,4,0]},duration:.45,ease:"none"},.9);
+tl.to("#alert-open",{scale:.95,transformOrigin:"50% 50%",backgroundColor:"#e1eafc",duration:.12,yoyo:true,repeat:1},5.8);
+tl.to("#root > *",{opacity:0,duration:.2},6.25);
+window.__timelines = window.__timelines || {};
+window.__timelines["alert"] = tl;
+})();
+</script>
+</template>

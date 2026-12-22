@@ -1,0 +1,31 @@
+<template>
+<style>@font-face{font-family:Geist;font-weight:100 900;src:url('assets/fonts/geist.woff2') format('woff2')}
+@font-face{font-family:'Geist Mono';font-weight:100 900;src:url('assets/fonts/geist-mono.woff2') format('woff2')}
+#root{position:absolute;inset:0;overflow:hidden;font-family:Geist,sans-serif;color:#121210}
+#root *{margin:0;padding:0;box-sizing:border-box}
+.abs{position:absolute;left:80px;width:920px}
+.h{font-weight:800;letter-spacing:-.045em;line-height:1.02;font-size:96px}
+.sub{font-size:42px;line-height:1.35;color:#6f6c64;letter-spacing:-.01em}
+.sig{color:#ff4a1c}.mono{font-family:'Geist Mono',monospace}
+
+#hook-time{top:400px;font-size:250px;font-weight:700;letter-spacing:-.07em;line-height:1}
+#hook-a{top:320px;font-size:46px;color:#6f6c64}
+#hook-b{top:700px}</style>
+<div id="root" data-composition-id="hook" data-width="1080" data-height="1350" data-duration="4.5">
+
+<p id="hook-a" class="abs">Monday night</p>
+<p id="hook-time" class="abs mono">21:24</p>
+<h1 id="hook-b" class="abs h"><span class="w">Chelsea</span> <span class="w">v</span> <span class="w">Villa.</span><br><span class="w sig">Red</span> <span class="w sig">card.</span></h1>
+</div>
+<script>
+(() => {
+const tl = gsap.timeline({ paused: true });
+
+tl.fromTo("#hook-time",{scale:1.12,transformOrigin:"0% 50%"},{scale:1,duration:.7,ease:"expo.out"},0);
+tl.fromTo("#hook-b .w",{opacity:0,filter:"blur(8px)"},{opacity:1,filter:"blur(0px)",duration:.16,stagger:.09},.9);
+tl.to("#hook-a,#hook-time,#hook-b",{y:-90,opacity:0,duration:.3,ease:"power3.in"},4.15);
+window.__timelines = window.__timelines || {};
+window.__timelines["hook"] = tl;
+})();
+</script>
+</template>

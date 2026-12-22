@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><title>Peak</title>
+<meta name="viewport" content="width=1080, height=1350">
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<style>@font-face{font-family:Geist;font-weight:100 900;src:url('assets/fonts/geist.woff2') format('woff2')}
+@font-face{font-family:'Geist Mono';font-weight:100 900;src:url('assets/fonts/geist-mono.woff2') format('woff2')}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1350px;overflow:hidden;background:#f4f1ea}
+#root{position:relative;width:1080px;height:1350px;background:#f4f1ea}
+#tag{position:absolute;left:80px;top:64px;font:500 30px Geist,sans-serif;color:#6f6c64;z-index:20}</style></head>
+<body><div id="root" data-composition-id="main" data-start="0" data-duration="38.0" data-width="1080" data-height="1350">
+<div id="hook" data-composition-id="hook" data-composition-src="compositions/hook.html" data-start="0" data-duration="4.5" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1350"></div>
+<div id="chart" data-composition-id="chart" data-composition-src="compositions/chart.html" data-start="4.5" data-duration="9.5" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1350"></div>
+<div id="alert" data-composition-id="alert" data-composition-src="compositions/alert.html" data-start="14.0" data-duration="6.5" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1350"></div>
+<div id="briefing" data-composition-id="briefing" data-composition-src="compositions/briefing.html" data-start="20.5" data-duration="7" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1350"></div>
+<div id="coverage" data-composition-id="coverage" data-composition-src="compositions/coverage.html" data-start="27.5" data-duration="5" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1350"></div>
+<div id="end" data-composition-id="end" data-composition-src="compositions/end.html" data-start="32.5" data-duration="5.5" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1350"></div>
+<p id="tag" class="clip" data-start="4.5" data-duration="28.0" data-track-index="2">Replay of real posts recorded on 21 Dec 2026</p>
+<audio id="s0" class="clip" src="assets/sfx/whoosh-short.mp3" data-start="4.25" data-duration="0.57" data-volume="0.35" data-track-index="5"></audio>
+<audio id="s1" class="clip" src="assets/sfx/pop.mp3" data-start="7.50" data-duration="0.72" data-volume="0.7" data-track-index="6"></audio>
+<audio id="s2" class="clip" src="assets/sfx/whoosh-short.mp3" data-start="13.95" data-duration="0.57" data-volume="0.35" data-track-index="5"></audio>
+<audio id="s3" class="clip" src="assets/sfx/notification.mp3" data-start="14.90" data-duration="2.45" data-volume="0.9" data-track-index="6"></audio>
+<audio id="s4" class="clip" src="assets/sfx/click.mp3" data-start="19.85" data-duration="0.36" data-volume="0.8" data-track-index="5"></audio>
+<audio id="s5" class="clip" src="assets/sfx/whoosh-short.mp3" data-start="27.45" data-duration="0.57" data-volume="0.35" data-track-index="6"></audio>
+<audio id="s6" class="clip" src="assets/sfx/impact-bass-1.mp3" data-start="33.10" data-duration="2.1" data-volume="0.6" data-track-index="5"></audio>
+</div>
+<script>window.__timelines=window.__timelines||{};window.__timelines["main"]=gsap.timeline({paused:true});</script>
+</body></html>

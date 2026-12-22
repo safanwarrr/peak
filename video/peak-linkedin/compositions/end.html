@@ -1,0 +1,32 @@
+<template>
+<style>@font-face{font-family:Geist;font-weight:100 900;src:url('assets/fonts/geist.woff2') format('woff2')}
+@font-face{font-family:'Geist Mono';font-weight:100 900;src:url('assets/fonts/geist-mono.woff2') format('woff2')}
+#root{position:absolute;inset:0;overflow:hidden;font-family:Geist,sans-serif;color:#121210}
+#root *{margin:0;padding:0;box-sizing:border-box}
+.abs{position:absolute;left:80px;width:920px}
+.h{font-weight:800;letter-spacing:-.045em;line-height:1.02;font-size:96px}
+.sub{font-size:42px;line-height:1.35;color:#6f6c64;letter-spacing:-.01em}
+.sig{color:#ff4a1c}.mono{font-family:'Geist Mono',monospace}
+
+#end-logo{top:380px;font-size:270px;font-weight:800;letter-spacing:-.07em;line-height:1}
+#end-line{top:700px;font-size:76px}
+#end-sub{top:920px}</style>
+<div id="root" data-composition-id="end" data-width="1080" data-height="1350" data-duration="5.5">
+
+<p id="end-logo" class="abs"><span id="end-word" style="display:inline-block">Peak</span><span id="end-dot" class="sig" style="display:inline-block">.</span></p>
+<h1 id="end-line" class="abs h">Know what's breaking<br>before it peaks.</h1>
+<p id="end-sub" class="abs sub">Reads every English post on Bluesky.<br>Made for journalists.</p>
+</div>
+<script>
+(() => {
+const tl = gsap.timeline({ paused: true });
+
+tl.fromTo("#end-word",{clipPath:"inset(-10% 100% -20% 0%)"},{clipPath:"inset(-10% -5% -20% 0%)",duration:.5,ease:"power4.out"},.1);
+tl.fromTo("#end-dot",{y:-420,opacity:0},{y:0,opacity:1,duration:.5,ease:"bounce.out"},.45);
+tl.fromTo("#end-line",{opacity:0,filter:"blur(8px)"},{opacity:1,filter:"blur(0px)",duration:.2},1.2);
+tl.fromTo("#end-sub",{opacity:0},{opacity:1,duration:.3},1.9);
+window.__timelines = window.__timelines || {};
+window.__timelines["end"] = tl;
+})();
+</script>
+</template>
