@@ -128,13 +128,13 @@ function Telegram({ user, reload }: { user: PublicUser; reload: () => Promise<vo
         </button>
       ) : (
         <div className="flex flex-col items-center gap-6 md:flex-row md:items-start">
-          <div className="hidden shrink-0 rounded-2xl border border-line bg-white p-4 md:block">
+          <div className="shrink-0 rounded-2xl border border-line bg-white p-4 pointer-coarse:hidden">
             <div className="h-44 w-44" dangerouslySetInnerHTML={{ __html: link.svg }} />
           </div>
           <ol className="space-y-3 text-sm">
-            <li className="hidden md:list-item">Scan this code with your phone&apos;s camera. (Telegram on this computer?{" "}
+            <li className="pointer-coarse:hidden">Scan this code with your phone&apos;s camera. (Telegram on this computer?{" "}
               <a href={link.url} className="font-semibold text-signal underline underline-offset-4">Open it here</a>.)</li>
-            <li className="md:hidden">
+            <li className="hidden pointer-coarse:list-item">
               <a href={link.url} className="inline-block rounded-xl bg-ink px-5 py-3 font-semibold text-white">Open Telegram</a></li>
             <li>Tap <b>Start</b> in Telegram. This page updates by itself.</li>
             <li className="flex items-center gap-2 text-muted">
