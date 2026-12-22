@@ -64,6 +64,8 @@ class Embedder:
                     self.cache.insert_many([{"_id": keys[i], "v": v} for i, v in zip(missing, new)], ordered=False)
                 except BulkWriteError:     # another thread saved some of them first: fine
                     pass
+            if self.provider != provider:   # switched mid-call: old and new vectors can't be mixed, so redo them all
+                return self._embed(texts)
             for i, v in zip(missing, new):
                 found[keys[i]] = v
         return [found[k] for k in keys]
@@ -81,6 +83,11 @@ class Embedder:
                     if rate_limited and attempt < 3:
                         print("[embed] Voyage rate limit hit; waiting 20s and retrying")
                         time.sleep(20)
+                        continue
+                    if attempt < 3 and any(w in type(e).__name__ for w in ("Connection", "Timeout", "ServiceUnavailable", "ServerError")):
+                        # a short internet drop: wait 2, 4, 8 s and try again before giving up on Voyage
+                        print(f"[embed] Voyage unreachable ({type(e).__name__}); retrying in {2 ** (attempt + 1)}s")
+                        time.sleep(2 ** (attempt + 1))
                         continue
                     print(f"[embed] Voyage failed ({type(e).__name__}); switching to local model for the rest of this run")
                     self._use_local()

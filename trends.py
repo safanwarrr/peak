@@ -109,13 +109,20 @@ def live_trend_ids(db):
 
 
 _ready_indexes = set()
+_no_index = set()        # models whose vector index Atlas refused to create
 
 
 def ensure_index(db, emb):
-    """Make sure the vector index for the current model exists (it changes if Voyage falls back)."""
+    """Make sure the vector index for the current model exists (it changes if Voyage falls back). If Atlas refuses
+    (the free cluster allows 3 search indexes), carry on: the story still goes up, it just can't merge by meaning."""
     if emb.provider not in _ready_indexes:
         import store
-        store.setup_vectors(db, emb)
+        from pymongo.errors import OperationFailure
+        try:
+            store.setup_vectors(db, emb)
+        except OperationFailure as e:
+            _no_index.add(emb.provider)
+            print(f"[trends] no vector index for {emb.provider} ({str(e)[:80]}): stories still go up, merging by shared posts only")
         _ready_indexes.add(emb.provider)
 
 
@@ -133,6 +140,8 @@ def find_match(db, emb, vectors, posts):
         tid, n = owners.most_common(1)[0]
         if n / len(posts) > config.MERGE_SHARE:
             return tid, n / len(posts)
+    if emb.provider in _no_index:
+        return None, 0.0
     # $vectorSearch with the centre of the new posts finds which live trends are nearby
     V = np.array(vectors, dtype=float)
     V /= np.linalg.norm(V, axis=1, keepdims=True)
@@ -159,6 +168,8 @@ def wait_until_searchable(db, emb, tid, vector, timeout=20):
     """Atlas adds new posts to the vector index a few seconds after insert; wait so the
     next flag (often in the same minute) can merge with this trend."""
     import time
+    if emb.provider in _no_index:
+        return False
     end = time.time() + timeout
     while time.time() < end:
         hit = list(db.trend_posts.aggregate([

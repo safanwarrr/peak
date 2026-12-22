@@ -258,3 +258,13 @@ End-to-end check: 4 hours of 18 Dec replayed through the whole worker (phone ale
   30 live stories (real Groq calls): old picker 4 vague, new picker 0 vague, all 4 named correctly, other 26 still
   right (some more specific, e.g. "Gauld substituted off at halftime"); checked the one new claim (Taiwan: "Trump
   says Taiwan is China") is in the posts. Nothing needed hiding.
+
+## 9. New stories stopped, Sun 20 Dec ~21:00 to Tue 22 Dec (found and fixed 22 Dec, 18:00)
+
+- What happened: one short internet drop made Peak switch from Voyage to the backup model for good. That model needs its
+  own search index, but the free cluster allows 3 and the 18 Dec failure test had left one in the replay database.
+  Every new story then failed (175 failures logged). The feed itself kept running.
+- Fixed: Voyage is retried after 2, 4 and 8 s; the backup index now exists in the live database; if Atlas ever refuses an
+  index, the story still goes up (merging by shared posts only). Tested with Voyage dead and no index slot free
+  (experiments/failure_voyage_test.py): Alex Pretti story shown and merged correctly.
+- The 02:11 stop on 22 Dec: no crash logged; the laptop was restarted before 17:50 that day.
